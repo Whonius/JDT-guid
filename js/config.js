@@ -49,12 +49,12 @@ window.JDT = {};
   JDT.CASINO = ['TableGames', 'Slots', 'ElectronicTableGames', 'LotteTourClub'];
   JDT.STAY = ['InfinityPool', 'IndoorPool', 'JjimjilSpa', 'RosebaySpa', 'FitnessCenter', 'KidsArcade', 'GrandClub', 'GrandPlaza', 'MeetingEvent'];
   JDT.ROOMS = [
-    { id: 'Standard', m2: 65, view: ['ocean', 'city'], bed: ['king', 'twin'] },
-    { id: 'Clubroom', m2: 65, view: ['ocean', 'city'], bed: ['king', 'twin'] },
-    { id: 'GrandSuite', m2: 130, view: ['pool'], bed: ['king', 'twin'] },
-    { id: 'CornerSuite', m2: 130, view: ['pano'], bed: ['king', 'twin'] },
-    { id: 'DiplomaticSuite', m2: 195, view: ['sky'], bed: ['king1', 'king2'] },
-    { id: 'PresidentialSuite', m2: 260, view: ['sky'], bed: ['king2'] }
+    { id: 'Standard', pic: 0, m2: 65, view: ['ocean', 'city'], bed: ['king', 'twin'] },
+    { id: 'Clubroom', pic: 2, m2: 65, view: ['ocean', 'city'], bed: ['king', 'twin'] },
+    { id: 'GrandSuite', pic: 3, m2: 130, view: ['pool'], bed: ['king', 'twin'] },
+    { id: 'CornerSuite', pic: 0, m2: 130, view: ['pano'], bed: ['king', 'twin'] },
+    { id: 'DiplomaticSuite', pic: 0, m2: 195, view: ['sky'], bed: ['king1', 'king2'] },
+    { id: 'PresidentialSuite', pic: 2, m2: 260, view: ['sky'], bed: ['king2'] }
   ];
   for (const g of Object.values(JDT.SHOP)) for (const id of g) JDT.HOURS[id] = SHOP;
 

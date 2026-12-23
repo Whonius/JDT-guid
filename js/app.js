@@ -137,9 +137,27 @@
     return [...(f === '2' ? [{ id: 'TableGames', name: T('casino'), href: '#/casino' }] : []), ...sortNow(F.v.filter(id => HOURS[id] && catOf[id] !== 'shop')).map(id => ({ id, name: X.short(id), href: '#/v/' + id })),
       ...(shops.length ? [{ id: mine, name: `${T('shop')} ${shops.length}`, href: '#/floor/' + f }] : [])];
   };
-  const word = (k, opts) => `<span class="word"><span>${esc(T(k + '_' + H0[k]))}</span><select data-word="${k}" aria-label="${T('ask_' + k)}">${opts.map(o => `<option value="${o}" ${o === H0[k] ? 'selected' : ''}>${esc(T(k + '_' + o))}</option>`).join('')}</select></span>`;
-  const timeBar = () => `<div class="hours-bar"><div class="tl"><div class="ticks" aria-hidden="true">${Array.from({ length: 25 }, (_, i) => `<i style="left:${(i * 6000 / 1430).toFixed(2)}%"${i % 6 ? '' : ` data-h="${String(i + 6 > 24 ? i - 18 : i + 6).padStart(2, '0')}"`}></i>`).join('')}</div>
-        <input type="range" id="day" min="360" max="1790" step="10" aria-label="${T('drag')}"></div><button type="button" class="nowb" data-now aria-label="${T('toNow')}">${T('now')}</button></div>`;
+  /* 누른 자리의 라운드 박스가 그대로 커지며 목록이 되는 펼침 상자 */
+  const spread = (x, open) => {
+    const l = $('.xl', x), h = x.parentNode; x.classList.toggle('on', open); l.inert = !open; $('.xh', x).setAttribute('aria-expanded', open);
+    if (!open) { x.style.width = x.style.height = x.style.marginLeft = ''; return; }
+    const w = Math.max(h.offsetWidth, l.offsetWidth), box = $('#app').getBoundingClientRect(), over = h.getBoundingClientRect().left + w - box.right + 12;
+    x.style.width = w + 'px'; x.style.height = h.offsetHeight + l.offsetHeight + 'px'; if (h.matches('.word') && over > 0) x.style.marginLeft = -over + 'px';
+  };
+  const fold = () => { const x = $('.ex.on'); if (x) spread(x, false); return !!x; };
+  const word = (k, opts) => { const n = esc(T(k + '_' + H0[k])); return `<span class="word"><span class="ws" aria-hidden="true">${n}<i></i></span><span class="ex"><button type="button" class="xh" data-word="${k}" aria-expanded="false" aria-label="${T('ask_' + k)} ${n}">${n}<i></i></button><span class="xl" role="group" aria-label="${T('ask_' + k)}" inert>${opts.filter(o => o !== H0[k]).map(o => `<button type="button" data-opt="${k}:${o}">${esc(T(k + '_' + o))}</button>`).join('')}</span></span></span>`; };
+  function choose(k, v) { // 고른 말로 바뀌면서 펼친 상자가 그 말의 크기로 줄어듦
+    const x = $(`[data-word=${k}]`).parentNode, { width, height } = x.getBoundingClientRect(); H0[k] = v; ride();
+    const y = $(`[data-word=${k}]`).parentNode; y.style.transition = 'none'; y.style.width = width + 'px'; y.style.height = height + 'px'; y.classList.add('on'); void y.offsetWidth; y.style.transition = ''; spread(y, false); $('.xh', y).focus({ preventScroll: true });
+  }
+  const CLOCK = `<svg viewBox="-24 -24 48 48">${`<circle r="22.5"/>`}${Array.from({ length: 12 }, (_, i) => `<path class="ck${i % 3 ? '' : ' q'}" d="M0-19V${i % 3 ? -17.2 : -15}" transform="rotate(${i * 30})"/>`).join('')}<path class="hh" d="M0 2.5V-9.5"/><path class="mh" d="M0 3.5V-15"/><circle class="pin" r="2"/></svg>`;
+  const timeBar = () => `<div class="hours-bar"><div class="tl"><div class="ticks" aria-hidden="true">${Array.from({ length: 49 }, (_, i) => `<i style="left:${(i / .48).toFixed(2)}%"${i % 12 ? i % 2 ? ' class="hf"' : '' : ` data-h="${String(i / 2 + 6 > 24 ? i / 2 - 18 : i / 2 + 6).padStart(2, '0')}"`}></i>`).join('')}</div>
+        <input type="range" id="day" min="360" max="1790" step="10" aria-label="${T('drag')}"><span class="clk" aria-hidden="true">${CLOCK}</span></div><button type="button" class="nowb" data-now aria-label="${T('toNow')}">${T('now')}</button></div>`;
+  const setClock = () => { // 시계가 시간 눈금 위를 움직이고, 바늘은 고른 시각을 가리킴
+    const c = $('.clk'); if (!c) return; const v = H0.v ?? nowV(), s = c.style;
+    s.setProperty('--p', Math.min(1, (v - 360) / 1440)); s.setProperty('--h', v / 2 + 'deg'); s.setProperty('--m', v * 6 + 'deg'); c.classList.toggle('dark', v < 420 || v >= 1080);
+  };
+  const windClock = () => { const c = $('.clk'); if (!c) return; c.classList.add('wind'); void c.offsetWidth; setTimeout(() => c.classList.remove('wind'), 700); };
   function home() {
     if (!H0.want) { const { m } = kst(); H0.want = m >= 1260 || m < 300 ? 'drink' : 'eat'; }
     return `<section class="scene" id="scene"><h1 class="say"></h1><div class="spot" aria-live="polite"></div>
@@ -215,7 +233,7 @@
         <div class="pls">${spots.length > 1 ? spots.map(x => `<button type="button" class="pl ${mode(status(x.id))}${isOpen(x.id) ? ' lit' : ''}" data-spot="${x.id}" aria-pressed="${x === me}">${esc(x.name)}</button>`).join('') : ''}</div>`;
       const pls = $('.spot .pls', box), cur1 = $('[aria-pressed=true]', pls); if (cur1) { pls.scrollLeft = sc || 0; const a = cur1.offsetLeft, z = a + cur1.offsetWidth; if (a < pls.scrollLeft + 16 || z > pls.scrollLeft + pls.clientWidth - 16) pls.scrollLeft = a - 20; }
       const bar = $('.hours-bar'); $('.nowb', bar).setAttribute('aria-pressed', H0.v === null);
-      if (H0.v === null) $('#day').value = nowV(); $('#day').setAttribute('aria-valuetext', hm(m));
+      if (H0.v === null) $('#day').value = nowV(); $('#day').setAttribute('aria-valuetext', hm(m)); setClock();
     });
   }
   const step = d => { const F = FLOORS[FLOORS.findIndex(x => x.f === H0.floor) + d]; if (F) toFloor(F.f); };
@@ -223,10 +241,9 @@
     const box = $('#scene'); rail = makeRail(box); if (H0.id) draw(); else ride();
     $('#day').value = H0.v ?? nowV();
     $('#day').addEventListener('input', e => { H0.v = +e.target.value; ride(); });
-    box.addEventListener('change', e => { const k = e.target.dataset.word; if (k) { H0[k] = e.target.value; ride(); } });
     // 화면을 쓸어 올리고 내리면 한 층씩 이동
     let y = null, x = 0;
-    box.addEventListener('touchstart', e => { const t = e.touches[0]; y = e.touches.length === 1 && !e.target.closest('select,.dial,.grab,.hours-bar') ? t.clientY : null; x = t.clientX; }, { passive: true });
+    box.addEventListener('touchstart', e => { const t = e.touches[0]; y = e.touches.length === 1 && !e.target.closest('.word,.dial,.grab,.hours-bar') ? t.clientY : null; x = t.clientX; }, { passive: true });
     box.addEventListener('touchend', e => { if (y === null) return; const t = e.changedTouches[0], dy = t.clientY - y; y = null; if (Math.abs(dy) < 45 || Math.abs(dy) < Math.abs(t.clientX - x)) return; if (e.cancelable) e.preventDefault(); step(dy < 0 ? 1 : -1); });
   }
   /* ---------- 층별: 모든 층을 한 줄로 잇고, 왼쪽 층 버튼으로 오르내림 ---------- */
@@ -248,7 +265,7 @@
   const drawLevels = () => { // 시간 바를 움직이면 모든 층의 영업 상태와 배경이 함께 바뀜
     atHome(() => $$('.levels [data-s]').forEach(e => { const id = e.dataset.s; e.className = `vc ${mode(status(id))}${isOpen(id) ? ' lit' : ''}`; $('.vs', e).innerHTML = stat(id, true); }));
     $('#fw').textContent = H0.v === null ? T('when_now') : hm(H0.v); $('.nowb').setAttribute('aria-pressed', H0.v === null);
-    if (H0.v === null) $('#day').value = nowV(); $('#day').setAttribute('aria-valuetext', hm(+$('#day').value)); bgNow();
+    if (H0.v === null) $('#day').value = nowV(); $('#day').setAttribute('aria-valuetext', hm(+$('#day').value)); setClock(); bgNow();
   };
   const stopY = f => { const s = $(`[data-stop="${f}"]`); return s ? s.getBoundingClientRect().top + scrollY - 56 : 0; };
   const spy = () => { // 지금 보고 있는 층을 왼쪽 버튼에 표시
@@ -291,10 +308,9 @@
   /* ---------- 시설·객실 ---------- */
   let stayTab = 'amen';
   const roomSpec = r => `${r.view.map(x => T(x)).join('/')} · ${r.bed.map(x => T(x)).join('/')}`;
-  const roomList = () => `<p class="note">${T('roomsC')}</p><ul class="rooms">${JDT.ROOMS.map(r => `<li><a href="#/v/${r.id}">${pic(V[r.id].i)}<span><b>${esc(V[r.id].n.replace(/^\d+\s*(m²|㎡)\s*/, ''))}</b><span class="bar"><i style="width:${r.m2 / 2.6}%"></i><em>${r.m2}m²</em></span><small>${roomSpec(r)}</small></span></a></li>`).join('')}</ul>
+  const roomList = () => `<p class="note">${T('roomsC')}</p><ul class="rooms">${JDT.ROOMS.map(r => `<li><a href="#/v/${r.id}">${pic(shot([r.id, r.pic]))}<span><b>${esc(V[r.id].n.replace(/^\d+\s*(m²|㎡)\s*/, ''))}</b><small>${r.m2}m² · ${roomSpec(r)}</small></span></a></li>`).join('')}</ul>
     <h3>${T('allRooms')}</h3>${stories(D.rooms, 'rooms')}`;
-  const stay = () => `<header class="ch stay"><h1>${T('stay')}</h1><p>${esc(D.meta.stay[1])}</p></header><div class="stick">${chips([['amen', T('amen'), JDT.STAY.length], ['rooms', T('rooms'), JDT.ROOMS.length]], stayTab, 'stay')}</div>
-    <section class="pad" id="stayList">${stayTab === 'amen' ? stayList() : roomList()}</section>`;
+  const stay = () => `<header class="ch stay"><h1>${T(stayTab === 'amen' ? 'fac' : 'rooms')}</h1><p>${esc(D.meta.stay[1])}</p></header><section class="pad" id="stayList">${stayTab === 'amen' ? stayList() : roomList()}</section>`;
   const stayList = () => `<ul class="plates">${JDT.STAY.map(id => `<li><a href="#/v/${id}">${pic(V[id].i)}<span class="pt"><b>${esc(V[id].n)}</b><i>${esc(X.best(id))}</i><span class="meta">${id === 'GrandPlaza' ? `<span class="st on">${T('fountain')} · ${nextShow(SHOWS[0]).txt}</span>` : stat(id)}<span>${fl(floorOf[id])}</span></span></span></a></li>`).join('')}</ul>`;
 
   /* ---------- 업장 상세 ---------- */
@@ -346,15 +362,19 @@
   const event = i => { const e = D.events[i]; if (!e) return home(); return `<article class="event"><div class="snap${e.i.length > 1 ? ' many' : ''}">${e.i.map((k, j) => pic(k, '', j === 0)).join('')}</div><div class="pad"><h1>${esc(e.t)}</h1><p class="lead">${esc(e.c)}</p>${EV_LINK[i]?.length ? rows(EV_LINK[i]) : ''}${i == 5 ? `<a class="wide" href="#/shop">${T('shop')}${ic('next')}</a>` : ''}${places(e.b || [])}</div></article>`; };
 
   /* ---------- 라우팅 ---------- */
-  // [주소, 이름, 아이콘, 설명, 색]
-  const MENU = [['floor', 'floors', 'floors', 'm_floor', 'ink'], ['dine', 'dine', 'dine', 'm_dine', 'dine'], ['shop', 'shop', 'shop', 'm_shop', 'shop'], ['casino', 'casino', 'casino', 'm_casino', 'casino'], ['stay', 'fac', 'stay', 'm_fac', 'stay'], ['stay/rooms', 'rooms', 'bed', 'm_rooms', 'stay']];
+  // 많이 찾는 세 곳은 사진과 함께 한 묶음으로: [주소, 이름, 아이콘, 설명, 사진]
+  const MENU = [['dine', 'dine', 'dine', 'm_dine', ['Noknamu', 0]], ['stay', 'fac', 'stay', 'm_fac', ['InfinityPool', 1]], ['shop', 'shop', 'shop', 'm_shop', ['womentrendy', 1]]];
+  const shot = ([id, n]) => V[id].g[n] || V[id].i;
   const HM = '<span class="hm" aria-hidden="true"><i></i><i></i><i></i></span>';
-  const menu = () => { const h = location.hash.replace(/^#\/?/, ''); showOv(`<nav class="mn" aria-label="${T('menuT')}"><div class="mt"><a class="hb" href="#/" aria-label="${T('home')}" ${h ? '' : 'aria-current="page"'}>${ic('home')}</a><button type="button" class="find" data-search="all">${ic('search')}${T('search')}</button></div>
-    <div class="lg" role="group" aria-label="${T('lang')}">${JDT.LANGS.map(l => `<button type="button" data-set="${l.id}" lang="${l.html}" aria-label="${l.name}" title="${l.name}" aria-pressed="${l.id === lang}"><span aria-hidden="true">${l.mark}</span></button>`).join('')}</div>
-    <ul class="mc">${MENU.map(([u, k, i, d, c]) => `<li><a href="#/${u}" style="--c:var(--${c})" ${h === u ? 'aria-current="page"' : ''}>${ic(i)}<span><b>${T(k)}</b><small>${T(d)}</small></span></a></li>`).join('')}</ul>
-    <section class="hp"><h2>${T('help')}</h2><a class="big" href="tel:15331234">${ic('call')}<span><small>${T('helpC')}</small>1533-1234</span></a>
+  const menu = () => { const h = location.hash.replace(/^#\/?/, ''), here = u => h === u ? ' aria-current="page"' : '', plain = (u, k, i, d, c) => `<a class="${c}" href="#/${u}"${here(u)}>${ic(i)}<span><b>${T(k)}</b><small>${T(d)}</small></span>${c === 'mf' ? ic('next') : ''}</a>`;
+    showOv(`<nav class="mn" aria-label="${T('menuT')}"><div class="mt"><a class="hy" href="#/" aria-label="${T('home')}"${h ? '' : ' aria-current="page"'}>${ic('home')}</a><button type="button" class="find" data-search="all">${ic('search')}${T('search')}</button>
+      <div class="lx"><div class="ex"><button type="button" class="xh" data-langs aria-expanded="false" aria-label="${T('lang')} / Language"><span>${T('lang')}</span>${ic('globe')}</button><div class="xl" role="group" aria-label="${T('lang')}" inert>${JDT.LANGS.map(l => `<button type="button" data-set="${l.id}" lang="${l.html}" aria-pressed="${l.id === lang}">${l.name}</button>`).join('')}</div></div></div></div>
+    ${plain('floor', 'floors', 'floors', 'm_floor', 'mf')}
+    <ul class="mg">${MENU.map(([u, k, i, d, g]) => `<li><a class="${k}" href="#/${u}"${here(u)}>${pic(shot(g), '', true)}${ic(i)}<span><b>${T(k)}</b><small>${T(d)}</small></span></a></li>`).join('')}</ul>
+    <div class="ms">${plain('casino', 'casino', 'casino', 'm_casino', 'mq')}${plain('stay/rooms', 'rooms', 'bed', 'm_rooms', 'mq')}</div>
+    <section class="hp"><h2><button type="button" data-help aria-expanded="false" aria-controls="hpb">${T('help')}<i>${ic('next')}</i></button></h2><div id="hpb" inert><div><a class="big" href="tel:15331234">${ic('call')}<span><small>${T('helpC')}</small>1533-1234</span></a>
       <p>${T('follow')} <a href="${JDT.SNS.ig}" target="_blank" rel="noopener">Instagram</a> <a href="${JDT.SNS.xhs}" target="_blank" rel="noopener">${T('xhs')}</a></p>
-      <p class="shows">${SHOWS.map(s => `<a href="#/v/GrandPlaza">${T(s.id)} ${nextShow(s).txt}</a>`).join('')}</p></section></nav>`, 'float'); };
+      <p class="shows">${SHOWS.map(s => `<a href="#/v/GrandPlaza">${T(s.id)} ${nextShow(s).txt}</a>`).join('')}</p></div></div></section></nav>`, 'float'); };
   const pos = {}; let cur = null;
   function render(keep) {
     const h = location.hash.replace(/^#\/?/, ''), [p, a] = h.split('/');
@@ -451,13 +471,15 @@
     else if ('menu' in d) menu();
     else if (d.sheet) d.sheet === 'events' ? evSheet() : alsoSheet();
     else if (d.search) search(d.search);
+    else if (d.word || 'langs' in d) { const x = a.parentNode, was = x.classList.contains('on'); fold(); spread(x, !was); }
+    else if (d.opt) choose(...d.opt.split(':'));
+    else if ('help' in d) { const n = a.getAttribute('aria-expanded') !== 'true', b = $('#hpb'); a.setAttribute('aria-expanded', n); b.inert = !n; b.classList.toggle('on', n); if (n) setTimeout(() => b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 320); }
     else if (d.spot) { H0.id = d.spot; draw(); }
     else if (d.dial) toFloor(d.dial);
-    else if ('now' in d) { H0.v = null; if ($('#scene')) ride(); else { H0.id = null; drawLevels(); } }
+    else if ('now' in d) { windClock(); H0.v = null; if ($('#scene')) ride(); else { H0.id = null; drawLevels(); } }
     else if (d.dine) { dineF = d.dine; press(a); $('#dineList').innerHTML = dineList(); const y = $('#dineList').offsetTop - 120; if (scrollY > y) scrollTo(0, y); }
     else if (d.go) { if (d.go === 'R') $('[data-fold=Rrooms]').open = true; scrollTo({ top: stopY(d.go), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
     else if (d.map) { shopMap = d.map; press(a); $('#shopMap').innerHTML = mapBox(shopMap); }
-    else if (d.stay) { stayTab = d.stay; press(a); $('#stayList').innerHTML = stayTab === 'amen' ? stayList() : roomList(); }
     else if (d.jump) $('#pl' + d.jump).scrollIntoView({ behavior: 'smooth' });
     else if (d.photos) photos(d.photos);
     else if (d.video) video(d.video);
@@ -466,7 +488,8 @@
     else if ('uncut' in d) { a.previousElementSibling.classList.remove('cut'); a.remove(); }
   });
   const press = b => { $$('button', b.parentNode).forEach(x => x.setAttribute('aria-pressed', x === b)); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); };
-  addEventListener('keydown', e => { if (e.key === 'Escape') closeOv(); });
+  addEventListener('pointerdown', e => { if (!e.target.closest('.ex.on')) fold(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !fold()) closeOv(); });
 
   // 분이 바뀌면 홈의 시각·상태를 새로 고침
   let tick = kst().m; setInterval(() => { const m = kst().m; if (m === tick || !D || ovOpen) return; tick = m; if (!cur) draw(); else bgNow(); if ($('.levels')) drawLevels(); }, 5000);
