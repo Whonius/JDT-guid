@@ -69,7 +69,7 @@
 
   /* ---------- 배경: 드림타워 24시 영상의 프레임을 제주의 해 뜨고 지는 시각에 맞춰 보여줌 ---------- */
   const BG = (() => {
-    const N = 80, FPS = 8, f = [], cv = $('#bg canvas'), cx = cv.getContext('2d'); let at = null, goal = 0, raf = 0, dpr = 1, K = .63;
+    const N = 80, FPS = 8, SEAM = 12, RING = N - 1 + SEAM, f = [], cv = $('#bg canvas'), cx = cv.getContext('2d'); let at = null, goal = 0, raf = 0, dpr = 1, K = .63;
     const sun = () => { // 제주(북위 33.49, 동경 126.49)의 오늘 일출·일몰(분)
       const n = new Date(Date.now() + 324e5), d = (n - Date.UTC(n.getUTCFullYear(), 0, 0)) / 864e5, R = Math.PI / 180;
       const dec = -23.44 * R * Math.cos(2 * Math.PI / 365 * (d + 10)), b = 2 * Math.PI * (d - 81) / 364, lat = 33.49 * R;
@@ -78,28 +78,30 @@
       return [noon - half, noon + half];
     };
     const frameAt = m => { // 시각(분) → 영상 속 위치
-      const [r, s] = sun(), K = [[r - 130, 0], [r - 30, 1.3], [r + 10, 2.5], [r + 50, 3], [s - 90, 4.3], [s - 25, 5], [s + 5, 5.8], [s + 30, 6.6], [s + 60, 7.6], [s + 100, 8.5], [r + 1310, 9.85]];
-      if (m < K[0][0]) m += 1440; if (m > K[10][0]) return 9.85 * FPS;
-      const i = K.findIndex((k, n) => n && m <= k[0]), [a, x] = K[i - 1], [b, y] = K[i]; return Math.min(N - 1, (x + (y - x) * (m - a) / (b - a)) * FPS);
+      const [r, s] = sun(), K = [[r - 130, 0], [r - 30, 1.3], [r + 10, 2.5], [r + 50, 3], [s - 90, 4.3], [s - 25, 5], [s + 5, 5.8], [s + 30, 6.6], [s + 60, 7.6], [s + 100, 8.5], [r + 1250, (N - 1) / FPS], [r + 1310, RING / FPS]]; // 하루는 고리: 마지막 한 시간은 한밤(79번)과 새벽(0번) 장면을 서서히 섞음
+      if (m < K[0][0]) m += 1440;
+      const i = K.findIndex((k, n) => n && m <= k[0]), [a, x] = K[i - 1], [b, y] = K[i]; return (x + (y - x) * (m - a) / (b - a)) * FPS % RING;
     };
-    const load = i => f[i] ||= new Promise(ok => { const m = new Image(); m.onload = () => { f[i] = m; ok(); if (at !== null && Math.abs(i - at) < 8) paint(); }; m.onerror = ok; m.src = `bg/${String(i).padStart(2, '0')}.webp`; });
+    const gap = (a, b) => ((a - b) % RING + RING * 1.5) % RING - RING / 2; // 고리에서 가까운 쪽으로 잰 거리
+    const load = i => f[i] ||= new Promise(ok => { const m = new Image(); m.onload = () => { f[i] = m; ok(); if (at !== null && Math.abs(gap(i, at)) < 8) paint(); }; m.onerror = ok; m.src = `bg/${String(i).padStart(2, '0')}.webp`; });
     const has = i => f[i] instanceof Image;
     const put = (m, alpha) => { const s = K * dpr, w = 720 * s, h = 1280 * s; cx.globalAlpha = alpha; cx.drawImage(m, (cv.width - w) / 2, cv.height - h, w, h); };
     function paint() {
+      if (at > N - 1 && has(N - 1) && has(0)) { put(f[N - 1], 1); return put(f[0], (at - N + 1) / SEAM); }
       let a = Math.floor(at), b = a + 1; while (a >= 0 && !has(a)) a--; while (b < N && !has(b)) b++;
       if (a < 0 && b >= N) return; if (a < 0) return put(f[b], 1); if (b >= N) return put(f[a], 1);
       put(f[a], 1); const t = (at - a) / (b - a); if (t > .01) put(f[b], t);
     }
-    const run = () => { const d = goal - at; at = Math.abs(d) < .03 ? goal : at + d * .16; paint(); raf = at === goal ? 0 : requestAnimationFrame(run); };
+    const run = () => { const d = gap(goal, at); at = Math.abs(d) < .03 ? goal : (at + d * .16 + RING) % RING; paint(); raf = at === goal ? 0 : requestAnimationFrame(run); };
     const size = () => { const r = $('#bg').getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); dpr = d; cv.width = r.width * d; cv.height = r.height * d;
       K = Math.max(r.width / 720, r.height / 1280, Math.min(.62, .62 * r.width / 375)); /* 낮은 화면에서도 저층이 시간 막대 위로 보이게 */ if (at !== null) paint(); document.documentElement.style.setProperty('--k', K); };
     addEventListener('resize', size); size();
     async function rest() { // 지금 장면을 먼저 받고, 나머지는 성기게부터 채움
-      const lite = navigator.connection?.saveData; for (const n of lite ? [8] : [8, 4, 2, 1]) for (let i = 0; i < N; i += n * 4) await Promise.all([0, 1, 2, 3].map(k => i + k * n < N && load(i + k * n)));
+      const lite = navigator.connection?.saveData; await load(N - 1); for (const n of lite ? [8] : [8, 4, 2, 1]) for (let i = 0; i < N; i += n * 4) await Promise.all([0, 1, 2, 3].map(k => i + k * n < N && load(i + k * n)));
     }
     return { to(m) {
       goal = frameAt(m); const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-      if (at === null) { at = goal; Promise.all([load(Math.floor(at)), load(Math.min(N - 1, Math.ceil(at)))]).then(() => { paint(); $('#bg').classList.add('ok'); setTimeout(rest, 300); }); }
+      if (at === null) { at = goal; Promise.all([load(Math.min(N - 1, Math.floor(at))), load(at > N - 1 ? 0 : Math.ceil(at))]).then(() => { paint(); $('#bg').classList.add('ok'); setTimeout(rest, 300); }); }
       else if (calm) { at = goal; paint(); } else if (!raf) raf = requestAnimationFrame(run);
     } };
   })();
@@ -311,7 +313,7 @@
     return `<header class="ch dine"><h1>${T('dine')}</h1><p>${esc(D.meta.dine[1])}</p></header>
       <div class="stick">${chips([['all', T('all'), c('all')], ['now', T('openNow'), c('now')], ['am', T('morning'), c('am')], ['kr', T('kr'), c('kr')], ['cn', T('cn'), c('cn')], ['wj', T('wj'), c('wj')], ['cb', T('cb'), c('cb')], ['late', T('late'), c('late')]], dineF, 'dine')}</div><div class="pad" id="dineList">${dineList()}</div>`;
   }
-  const dineList = () => { const l = sortNow(dineAll.filter(DF[dineF])); return l.length ? `<ul class="plates">${l.map(id => `<li><a href="#/v/${id}">${pic(V[id].i)}<span class="pt"><b>${esc(V[id].n)}</b><i>${esc(X.best(id))}</i><span class="meta">${stat(id)}<span>${fl(floorOf[id])}</span>${price(id) ? `<span>${T('from', { p: price(id) })}</span>` : ''}</span></span></a></li>`).join('')}</ul>` : `<p class="note">${T('noOpen')}</p>${rows(sortNow(dineAll).slice(0, 3))}`; };
+  const dineList = () => { const l = sortNow(dineAll.filter(DF[dineF])); return l.length ? `<ul class="plates">${l.map(id => `<li><a href="#/v/${id}">${pic(wide(id))}<span class="pt"><b>${esc(V[id].n)}</b><i>${esc(X.best(id))}</i><span class="meta">${stat(id)}<span>${fl(floorOf[id])}</span>${price(id) ? `<span>${T('from', { p: price(id) })}</span>` : ''}</span></span></a></li>`).join('')}</ul>` : `<p class="note">${T('noOpen')}</p>${rows(sortNow(dineAll).slice(0, 3))}`; };
 
   /* ---------- 쇼핑 ---------- */
   let shopMap = '3';
@@ -334,7 +336,7 @@
   const roomList = () => `<p class="note">${T('roomsC')}</p><ul class="rooms">${JDT.ROOMS.map(r => `<li><a href="#/v/${r.id}">${pic(shot([r.id, r.pic]))}<span><b>${esc(V[r.id].n.replace(/^\d+\s*(m²|㎡)\s*/, ''))}</b><small>${r.m2}m² · ${roomSpec(r)}</small></span></a></li>`).join('')}</ul>
     <h3>${T('allRooms')}</h3>${stories(D.rooms, 'rooms')}`;
   const stay = () => `<header class="ch stay"><h1>${T(stayTab === 'amen' ? 'fac' : 'rooms')}</h1><p>${esc(D.meta.stay[1])}</p></header><section class="pad" id="stayList">${stayTab === 'amen' ? stayList() : roomList()}</section>`;
-  const stayList = () => `<ul class="plates">${JDT.STAY.map(id => `<li><a href="#/v/${id}">${pic(V[id].i)}<span class="pt"><b>${esc(V[id].n)}</b><i>${esc(X.best(id))}</i><span class="meta">${id === 'GrandPlaza' ? `<span class="st on">${T('fountain')} · ${nextShow(SHOWS[0]).txt}</span>` : stat(id)}<span>${fl(floorOf[id])}</span></span></span></a></li>`).join('')}</ul>`;
+  const stayList = () => `<ul class="plates">${JDT.STAY.map(id => `<li><a href="#/v/${id}">${pic(wide(id))}<span class="pt"><b>${esc(V[id].n)}</b><i>${esc(X.best(id))}</i><span class="meta">${id === 'GrandPlaza' ? `<span class="st on">${T('fountain')} · ${nextShow(SHOWS[0]).txt}</span>` : stat(id)}<span>${fl(floorOf[id])}</span></span></span></a></li>`).join('')}</ul>`;
 
   /* ---------- 하트로 저장: 이 기기에만 저장한 순서대로 보관 ---------- */
   const kept = () => { try { const l = JSON.parse(store.get('jdt-saved')); return Array.isArray(l) ? l.filter(id => V[id]) : []; } catch { return []; } };
@@ -344,7 +346,7 @@
     if (id === 'GrandPlaza') return SHOWS.map(s => `${T(s.id)} ${String(s.from).padStart(2, '0')}:00–${s.to}:00`).join(' · ');
     if (floorOf[id] === 'R') return T('roomsC'); const H = HOURS[id]; if (!H) return '';
     if (H[0].all) return T('todayH') + ' ' + T('h24'); const l = H.filter(s => on(s, kst().day));
-    return T('todayH') + ' ' + (l.length ? l.map(s => `${hm(s.s)}–${endHm(s.e)}`).join(', ') : T('closed'));
+    return T('todayH') + ' ' + (l.length ? l.map(s => `${hm(s.s)}\u2060–\u2060${endHm(s.e)}`).join(', ') : T('closed'));
   };
   function savedPage() {
     const l = kept(), item = id => { const v = V[id], f = floorOf[id], c = catOf[id], sub = X.best(id) || (v.d === 'Modern Korean Casino' ? '' : v.d), h = today(id);
@@ -425,7 +427,7 @@
   }
 
   /* ---------- 이벤트·추천 글 ---------- */
-  const blocks = b => b.map(x => x.h ? `<h3>${esc(x.h)}</h3>` : x.p ? `<p>${esc(x.p)}</p>` : x.i ? pic(x.i) : x.v ? `<button type="button" class="wide" data-video="${x.v}">${ic('play')}${T('video')}</button>`
+  const blocks = b => b.map(x => x.h ? `<h3>${esc(x.h)}</h3>` : x.p ? `<p>${esc(x.p).replace(/[₩￦]\s*(?=\d)/g, '₩')}</p>` : x.i ? pic(x.i) : x.v ? `<button type="button" class="wide" data-video="${x.v}">${ic('play')}${T('video')}</button>`
     : x.l ? (V[x.l] ? rows([x.l]) : '') : x.s ? `<div class="rail sm">${x.s.map(s => `<figure class="card">${pic(s.i)}${s.t ? `<figcaption><b>${esc(s.t)}</b>${s.c ? `<small>${esc(s.c)}</small>` : ''}</figcaption>` : ''}</figure>`).join('')}</div>` : '').join('');
   function places(b) {
     const parts = []; for (const x of b) { if (x.h || !parts.length) parts.push([]); parts[parts.length - 1].push(x); }
@@ -434,7 +436,7 @@
     let n = 0;
     return `<div class="jump">${ids.map((id, i) => `<button type="button" data-jump="${i + 1}"><i>${i + 1}</i>${esc(X.short(id))}</button>`).join('')}</div>` + parts.map(p => {
       const id = idOf(p); if (!id) return `<div class="blocks">${blocks(p)}</div>`; n++;
-      return `<section class="place" id="pl${n}"><a class="plh" href="#/v/${id}"><i>${n}</i><span><b>${esc(V[id].n)}</b><small>${fl(floorOf[id])}</small>${stat(id)}</span>${ic('next')}</a><div class="blocks">${pic(V[id].i, V[id].n)}${blocks(p.filter(x => !x.h && !x.i && x.l !== id))}</div></section>`;
+      return `<section class="place" id="pl${n}"><a class="plh" href="#/v/${id}"><i>${n}</i><span><b>${esc(V[id].n)}</b><small>${fl(floorOf[id])}</small>${stat(id)}</span>${ic('next')}</a><div class="blocks">${pic(wide(id), V[id].n)}${blocks(p.filter(x => !x.h && !x.i && x.l !== id))}</div></section>`;
     }).join('');
   }
   const EV_LINK = { 1: ['JjimjilSpa'], 3: ['RosebaySpa'], 5: [] };
@@ -443,6 +445,7 @@
   /* ---------- 라우팅 ---------- */
   // 많이 찾는 세 곳은 사진과 함께 한 묶음으로: [주소, 이름, 아이콘, 설명, 사진]
   const MENU = [['dine', 'dine', 'dine', 'm_dine', ['Noknamu', 0]], ['stay', 'fac', 'stay', 'm_fac', ['InfinityPool', 1]], ['shop', 'shop', 'shop', 'm_shop', ['womentrendy', 1]]];
+  const wide = id => V[id].g[0] || V[id].i; // 큰 카드에는 작은 목록 사진(300px) 대신 선명한 상세 사진(720px)
   const shot = ([id, n]) => V[id].g[n] || V[id].i;
   const HM = '<span class="hm" aria-hidden="true"><i></i><i></i><i></i></span>';
   const menu = () => { const h = location.hash.replace(/^#\/?/, ''), here = u => h === u ? ' aria-current="page"' : '', plain = (u, k, i, d, c) => `<a class="${c}" href="#/${u}"${here(u)}>${ic(i)}<span><b>${T(k)}</b><small>${T(d)}</small></span>${c.startsWith('mf') ? ic('next') : ''}</a>`;
@@ -467,7 +470,7 @@
     view.innerHTML = html; view.className = 'p-' + (p || 'home');
     document.body.dataset.page = p || 'home';
     const time = p === 'floor' ? 'floors' : p === 'saved' ? 'saved' : '', sub = deep || time; $('#top').className = sub ? 'deep' : '';
-    $('#top').innerHTML = (sub ? `<button type="button" data-back aria-label="${T('back')}">${ic('back')}</button>${time ? `<h1 class="tt">${T(time)} <span class="when" id="fw"></span></h1>` : `<span class="tt">${esc(p === 'v' ? V[a]?.n : '')}</span>`}` : `<a class="logo" href="#/">${T('brand')}</a>`)
+    $('#top').innerHTML = (sub ? `<button type="button" data-back aria-label="${T('back')}">${ic('back')}</button>${time ? `<h1 class="tt">${T(time)} <span class="when" id="fw"></span></h1>` : `<span class="tt">${esc(p === 'v' ? V[a]?.n : T('evt'))}</span>`}` : `<a class="logo" href="#/">${T('brand')}</a>`)
       + `<button type="button" data-menu aria-label="${T('menuT')}">${HM}</button>`;
     if (!p || !$('.venue,.event,.ch,.levels', view)) wireHome();
     if ($('.levels', view)) wireLevels(); if (p === 'saved') wireSaved(); $('#toast')?.classList.remove('on');
