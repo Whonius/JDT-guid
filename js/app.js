@@ -8,6 +8,7 @@
 
   /* ---------- 아이콘 ---------- */
   const I = {
+    heart: '<path d="M12 20.5C5 15.5 3 12 3 8.8A4.8 4.8 0 0112 6.6 4.8 4.8 0 0121 8.8c0 3.2-2 6.7-9 11.7z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.5l3.5 2"/>', grip: '<path d="M5 8.5h14M5 15.5h14"/>', arrow: '<path d="M5 12h13M12.5 6l6 6-6 6"/>',
     home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', floors: '<path d="M7 3h10v18H7zM7 9h10M7 15h10"/>',
     dine: '<path d="M7 3v18M4 3v5a3 3 0 006 0V3M17 21v-8M17 13c-3-1-3-10 0-10z"/>', shop: '<path d="M5 8h14l1 13H4zM8.5 11V7a3.5 3.5 0 017 0v4"/>',
     casino: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8c-1 2-4 3-4 5a2 2 0 004 .6A2 2 0 0016 13c0-2-3-3-4-5zM12 13v3.5"/>',
@@ -135,7 +136,7 @@
     if (f === 'R') return [{ id: 'Standard', name: T('rooms'), href: '#/floor/R' }];
     const F = FLOORS.find(x => x.f === f), shops = F.v.filter(id => catOf[id] === 'shop'), mine = shops.includes(H0.id) ? H0.id : f === '4' ? 'mencasual' : 'womentrendy';
     return [...(f === '2' ? [{ id: 'TableGames', name: T('casino'), href: '#/casino' }] : []), ...sortNow(F.v.filter(id => HOURS[id] && catOf[id] !== 'shop')).map(id => ({ id, name: X.short(id), href: '#/v/' + id })),
-      ...(shops.length ? [{ id: mine, name: `${T('shop')} ${shops.length}`, href: '#/floor/' + f }] : [])];
+      ...(shops.length ? [{ id: mine, name: T('han'), href: '#/floor/' + f }] : [])];
   };
   /* 누른 자리의 라운드 박스가 그대로 커지며 목록이 되는 펼침 상자 */
   const spread = (x, open) => {
@@ -246,7 +247,7 @@
       const spots = floorSpots(H0.floor), me = spots.find(x => x.id === id) || spots[0], isShop = catOf[id] === 'shop', s = status(id), sc = $('.spot .pls', box)?.scrollLeft;
       const line = id === 'TableGames' ? T('casinoNote') : id === 'Standard' ? T('roomsC') : isShop ? V[id].d : X.best(id);
       const h = JDT.PICK[H0.want][H0.who] || JDT.PICK[H0.want].all;
-      $('.spot', box).innerHTML = `<a class="go" href="${me.href}"><b>${esc(isShop && !h.includes(id) ? T('shop') : id === 'TableGames' ? T('casino') : id === 'Standard' ? T('rooms') : V[id].n)}${ic('next')}</b>${stat(id)}<span class="ln">${esc(line)}</span></a>
+      $('.spot', box).innerHTML = `<a class="go" href="${me.href}"><b>${esc(isShop && !h.includes(id) ? T('han') : id === 'TableGames' ? T('casino') : id === 'Standard' ? T('rooms') : V[id].n)}<i class="ar">${ic('arrow')}</i></b>${stat(id)}<span class="ln">${esc(line)}</span></a>
         <div class="pls">${spots.length > 1 ? spots.map(x => `<button type="button" class="pl ${mode(status(x.id))}${isOpen(x.id) ? ' lit' : ''}" data-spot="${x.id}" aria-pressed="${x === me}">${esc(x.name)}</button>`).join('') : ''}</div>`;
       const pls = $('.spot .pls', box), cur1 = $('[aria-pressed=true]', pls); if (cur1) { pls.scrollLeft = sc || 0; const a = cur1.offsetLeft, z = a + cur1.offsetWidth; if (a < pls.scrollLeft + 16 || z > pls.scrollLeft + pls.clientWidth - 16) pls.scrollLeft = a - 20; }
       
@@ -271,9 +272,9 @@
     if (FLOORS.some(x => x.f === f)) for (const k of ['shop', 'casino', 'rooms']) unfold.add(f + k);
     const stop = F => {
       const by = c => F.v.filter(id => catOf[id] === c), shops = by('shop'), cas = by('casino');
-      const list = F.f === 'R' ? vfold('Rrooms', `${T('rooms')} ${JDT.ROOMS.length}`, T('m_rooms'), '', roomList())
-        : [...by('dine'), ...by('stay')].map(id => vcard(id)).join('') + (cas.length ? vfold(F.f + 'casino', `${T('casino')} ${cas.length}`, T('m_casino'), '', cas.map(id => vcard(id, true)).join('')) : '')
-          + (shops.length ? vfold(F.f + 'shop', `${T('shop')} ${shops.length}`, '', shops[0], shops.map(id => vcard(id, true)).join('')) : '');
+      const list = F.f === 'R' ? vfold('Rrooms', T('rooms'), T('m_rooms'), '', roomList())
+        : [...by('dine'), ...by('stay')].map(id => vcard(id)).join('') + (cas.length ? vfold(F.f + 'casino', T('casino'), T('m_casino'), '', cas.map(id => vcard(id, true)).join('')) : '')
+          + (shops.length ? vfold(F.f + 'shop', T('han'), '', shops[0], shops.map(id => vcard(id, true)).join('')) : '');
       return `<section class="stop" data-stop="${F.f}"><header class="fh"><span class="huge" aria-hidden="true">${F.f === 'R' ? BED : F.f}</span><h2>${X.floor(F.f)}</h2></header>${JDT.MAP[F.f] ? `${mapBox(F.f)}<p class="note">${T('tapMap')}</p>` : ''}<div class="vl">${list}</div></section>`;
     };
     return `<section class="levels"><p class="legend">${Object.keys(MODES).map(k => `<span class="st ${k}"><span class="sw">${T(MODES[k])}</span></span>`).join('')}</p>
@@ -330,6 +331,62 @@
   const stay = () => `<header class="ch stay"><h1>${T(stayTab === 'amen' ? 'fac' : 'rooms')}</h1><p>${esc(D.meta.stay[1])}</p></header><section class="pad" id="stayList">${stayTab === 'amen' ? stayList() : roomList()}</section>`;
   const stayList = () => `<ul class="plates">${JDT.STAY.map(id => `<li><a href="#/v/${id}">${pic(V[id].i)}<span class="pt"><b>${esc(V[id].n)}</b><i>${esc(X.best(id))}</i><span class="meta">${id === 'GrandPlaza' ? `<span class="st on">${T('fountain')} · ${nextShow(SHOWS[0]).txt}</span>` : stat(id)}<span>${fl(floorOf[id])}</span></span></span></a></li>`).join('')}</ul>`;
 
+  /* ---------- 하트로 저장: 이 기기에만 저장한 순서대로 보관 ---------- */
+  const kept = () => { try { const l = JSON.parse(store.get('jdt-saved')); return Array.isArray(l) ? l.filter(id => V[id]) : []; } catch { return []; } };
+  const keep = l => store.set('jdt-saved', JSON.stringify(l));
+  const heart = (id, on) => `<button type="button" class="ht" data-heart="${id}" aria-pressed="${on}" aria-label="${T(on ? 'unsave' : 'save')}: ${esc(V[id].n)}">${ic('heart')}</button>`;
+  const today = id => { // 오늘의 영업시간 한 줄
+    if (id === 'GrandPlaza') return SHOWS.map(s => `${T(s.id)} ${String(s.from).padStart(2, '0')}:00–${s.to}:00`).join(' · ');
+    if (floorOf[id] === 'R') return T('roomsC'); const H = HOURS[id]; if (!H) return '';
+    if (H[0].all) return T('todayH') + ' ' + T('h24'); const l = H.filter(s => on(s, kst().day));
+    return T('todayH') + ' ' + (l.length ? l.map(s => `${hm(s.s)}–${endHm(s.e)}`).join(', ') : T('closed'));
+  };
+  function savedPage() {
+    const l = kept(), item = id => { const v = V[id], f = floorOf[id], c = catOf[id], sub = X.best(id) || (v.d === 'Modern Korean Casino' ? '' : v.d), h = today(id);
+      return `<li data-id="${id}"><a class="sa" href="#/v/${id}">${pic(v.i)}<span><b>${esc(v.n)}</b>${sub ? `<i>${esc(sub)}</i>` : ''}</span></a>${heart(id, true)}
+        <div class="si">${stat(id)}${h ? `<span>${ic('clock')}${esc(h)}</span>` : ''}<a href="#/floor/${f}">${ic('pin')}${esc(f === 'R' ? T('rooms') : fl(f) + (c === 'shop' ? ' · ' + T('han') : c === 'casino' ? ' · ' + T('casino') : ''))}</a></div><button type="button" class="gp" data-grip>${ic('grip')}</button></li>`; };
+    return `<header class="ch saved"><h1>${T('saved')}</h1><p>${T(l.length ? l.length > 1 ? 'savedTip' : 'm_saved' : 'savedNo')}</p></header><section class="pad">${l.length ? `<ul class="sv">${l.map(item).join('')}</ul>` : `<a class="wide" href="#/dine">${T('dine')}${ic('next')}</a><a class="wide" href="#/stay">${T('fac')}${ic('next')}</a><a class="wide" href="#/shop">${T('shop')}${ic('next')}</a>`}</section>`;
+  }
+  function wireSaved() {
+    const ul = $('.sv'); if (!ul) return; const items = () => [...ul.children], calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const name = () => items().forEach((li, i, a) => $('.gp', li).setAttribute('aria-label', `${T('move')}: ${V[li.dataset.id].n} ${i + 1}/${a.length}`));
+    const store1 = () => { keep(items().filter(li => !li.classList.contains('gone')).map(li => li.dataset.id)); name(); };
+    const slide = (fn, skip) => { // 자리를 바꾸고, 밀려난 카드는 부드럽게 이동
+      const l = items().filter(x => x !== skip), y = l.map(x => x.offsetTop); fn(); if (!calm) l.forEach((x, i) => { const d = y[i] - x.offsetTop; if (d) x.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.3,.8,.2,1)' }); });
+    };
+    let g = null; name();
+    const place = () => { // 손가락 위치에 카드를 맞추고, 이웃 카드의 절반을 넘으면 자리를 바꿈. 잡은 카드를 옮기면 손가락을 놓치므로 이웃을 옮긴다
+      const li = g.li, want = g.y + scrollY - g.at;
+      for (;;) {
+        const up = li.previousElementSibling, dn = li.nextElementSibling;
+        if (up && want < up.offsetTop + up.offsetHeight / 2) slide(() => li.after(up), li); else if (dn && want + li.offsetHeight > dn.offsetTop + dn.offsetHeight / 2) slide(() => li.before(dn), li); else break;
+      }
+      li.style.transform = `translateY(${want - li.offsetTop}px) scale(1.02)`;
+    };
+    const roll = () => { if (!g) return; const d = g.y < 110 ? -7 : g.y > innerHeight - 90 ? 7 : 0; if (d) { scrollBy(0, d); place(); } g.raf = requestAnimationFrame(roll); };
+    ul.addEventListener('pointerdown', e => {
+      const b = e.target.closest('.gp'); if (!b || e.button) return; e.preventDefault(); b.focus({ preventScroll: true }); const li = b.closest('li');
+      g = { li, b, y: e.clientY, at: e.clientY + scrollY - li.offsetTop, raf: 0 }; b.setPointerCapture(e.pointerId); li.classList.add('up'); g.raf = requestAnimationFrame(roll); place();
+    });
+    ul.addEventListener('pointermove', e => { if (g) { g.y = e.clientY; place(); } });
+    const drop = () => { if (!g) return; const li = g.li, from = li.style.transform; cancelAnimationFrame(g.raf); g = null; li.classList.remove('up'); li.style.transform = ''; if (!calm) li.animate([{ transform: from }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.3,.8,.2,1)' }); store1(); };
+    for (const n of ['pointerup', 'pointercancel']) ul.addEventListener(n, drop);
+    ul.addEventListener('keydown', e => { // 키보드: 손잡이에서 위아래 화살표
+      const b = e.target.closest('.gp'), d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!b || !d) return; e.preventDefault(); const li = b.closest('li'), to = d < 0 ? li.previousElementSibling : li.nextElementSibling; if (!to) return;
+      slide(() => d < 0 ? li.after(to) : li.before(to)); li.scrollIntoView({ block: 'nearest' }); store1();
+    });
+    ul.addEventListener('heart', store1);
+  }
+  let tip = 0;
+  const toast = () => { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); $('#app').append(t); }
+    t.innerHTML = `<span>${ic('heart')}${T('savedOk')}</span><a href="#/saved">${T('seeList')}</a>`; void t.offsetWidth; t.classList.add('on'); clearTimeout(tip); tip = setTimeout(() => t.classList.remove('on'), 3200); };
+  function toggleHeart(b) {
+    const id = b.dataset.heart, on = b.getAttribute('aria-pressed') !== 'true', li = b.closest('.sv li');
+    b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', `${T(on ? 'unsave' : 'save')}: ${V[id].n}`); if (on && !matchMedia('(prefers-reduced-motion:reduce)').matches) $('.ic', b).animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.3)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    if (li) { li.classList.toggle('gone', !on); li.parentNode.dispatchEvent(new Event('heart')); return; } // 목록에서는 흐리게만 두어 다시 누르면 제자리로 되돌릴 수 있음
+    const l = kept().filter(x => x !== id); keep(on ? [...l, id] : l); if (on) toast(); else $('#toast')?.classList.remove('on');
+  }
+
   /* ---------- 업장 상세 ---------- */
   function hoursTable(id) {
     if (id === 'GrandPlaza') return `<dl class="hours">${SHOWS.map(s => `<div><dt>${T(s.id)}</dt><dd>${String(s.from).padStart(2, '0')}:00–${s.to}:00</dd></div>`).join('')}</dl><p class="note">${T('showRule')}</p>`;
@@ -355,7 +412,7 @@
     const tales = !isShop && v.s?.length ? `<section class="pad"><h2>${T('about')}</h2>${stories(v.s, id)}</section>` : '';
     const mates = FLOORS.find(x => x.f === f).v.filter(x => x !== id && (room || catOf[x] !== 'shop' || isShop)), near = room ? mates : sortNow(mates);
     return `<article class="venue ${c}"><div class="hero"><div class="snap many" data-gal="${id}">${g.slice(0, 6).map((k, i) => pic(k, v.n, i === 0)).join('')}</div><button type="button" class="cnt" data-photos="${id}">${T('photos', { n: g.length })}</button></div>
-      <header class="vh"><a class="vf" href="#/floor/${f}">${f === 'R' ? ic('floors') : f + '<small>F</small>'}</a><div><h1>${esc(v.n)}</h1><p>${esc(v.d === 'Modern Korean Casino' ? '' : v.d)}</p></div></header>
+      <header class="vh"><a class="vf" href="#/floor/${f}">${f === 'R' ? ic('floors') : f + '<small>F</small>'}</a><div><h1>${esc(v.n)}</h1><p>${esc(v.d === 'Modern Korean Casino' ? '' : v.d)}</p></div>${heart(id, kept().includes(id))}</header>
       <div class="pad facts">${stat(id)}${best ? `<p class="best">${esc(best)}</p>` : ''}${c === 'casino' ? `<p class="best">${T('casinoNote')}</p>` : ''}${room ? `<dl class="hours"><div><dt>${T('size')}</dt><dd>${room.m2}m²</dd></div><div><dt>${T('view')}</dt><dd>${room.view.map(x => T(x)).join(' / ')}</dd></div><div><dt>${T('bed')}</dt><dd>${room.bed.map(x => T(x)).join(' / ')}</dd></div></dl>` : hoursTable(id)}${note ? `<p class="note">${esc(note)}</p>` : ''}${acts ? `<div class="acts">${acts}</div>` : ''}</div>
       ${isShop ? mapHtml + brands : menuHtml + tales + mapHtml}
       ${room ? `<section class="pad"><h2>${T('allRooms')}</h2><p class="note">${D.rooms.map(x => esc(x.t)).join(' · ')}</p></section>` : ''}
@@ -383,10 +440,11 @@
   const MENU = [['dine', 'dine', 'dine', 'm_dine', ['Noknamu', 0]], ['stay', 'fac', 'stay', 'm_fac', ['InfinityPool', 1]], ['shop', 'shop', 'shop', 'm_shop', ['womentrendy', 1]]];
   const shot = ([id, n]) => V[id].g[n] || V[id].i;
   const HM = '<span class="hm" aria-hidden="true"><i></i><i></i><i></i></span>';
-  const menu = () => { const h = location.hash.replace(/^#\/?/, ''), here = u => h === u ? ' aria-current="page"' : '', plain = (u, k, i, d, c) => `<a class="${c}" href="#/${u}"${here(u)}>${ic(i)}<span><b>${T(k)}</b><small>${T(d)}</small></span>${c === 'mf' ? ic('next') : ''}</a>`;
+  const menu = () => { const h = location.hash.replace(/^#\/?/, ''), here = u => h === u ? ' aria-current="page"' : '', plain = (u, k, i, d, c) => `<a class="${c}" href="#/${u}"${here(u)}>${ic(i)}<span><b>${T(k)}</b><small>${T(d)}</small></span>${c.startsWith('mf') ? ic('next') : ''}</a>`;
     showOv(`<nav class="mn" aria-label="${T('menuT')}"><div class="mt"><a class="hy" href="#/" aria-label="${T('home')}"${h ? '' : ' aria-current="page"'}>${ic('home')}</a><button type="button" class="find" data-search="all">${ic('search')}${T('search')}</button>
       <div class="lx"><div class="ex"><button type="button" class="xh" data-langs aria-expanded="false" aria-label="${T('lang')} / Language"><span>${T('lang')}</span>${ic('globe')}</button><div class="xl" role="group" aria-label="${T('lang')}" inert>${JDT.LANGS.map(l => `<button type="button" data-set="${l.id}" lang="${l.html}" aria-pressed="${l.id === lang}">${l.name}</button>`).join('')}</div></div></div></div>
     ${plain('floor', 'floors', 'floors', 'm_floor', 'mf')}
+    ${kept().length ? plain('saved', 'saved', 'heart', 'm_saved', 'mf sm1').replace('</b>', ` <em>${kept().length}</em></b>`) : ''}
     <ul class="mg">${MENU.map(([u, k, i, d, g]) => `<li><a class="${k}" href="#/${u}"${here(u)}>${pic(shot(g), '', true)}${ic(i)}<span><b>${T(k)}</b><small>${T(d)}</small></span></a></li>`).join('')}</ul>
     <div class="ms">${plain('casino', 'casino', 'casino', 'm_casino', 'mq')}${plain('stay/rooms', 'rooms', 'bed', 'm_rooms', 'mq')}</div>
     <section class="hp"><h2><button type="button" data-help aria-expanded="false" aria-controls="hpb">${T('help')}<i>${ic('next')}</i></button></h2><div id="hpb" inert><div><a class="big" href="tel:15331234">${ic('call')}<span><small>${T('helpC')}</small>1533-1234</span></a>
@@ -398,14 +456,14 @@
     const view = $('#view'), deep = p === 'v' || p === 'event';
     if (cur !== null && !keep) pos[cur] = scrollY;
     if (p === 'stay') stayTab = a === 'rooms' ? 'rooms' : 'amen';
-    const html = p === 'floor' ? levels(a) : p === 'dine' ? dine() : p === 'shop' ? shop() : p === 'casino' ? casino() : p === 'stay' ? stay() : p === 'v' ? venue(a) : p === 'event' ? event(+a) : home();
+    const html = p === 'floor' ? levels(a) : p === 'dine' ? dine() : p === 'shop' ? shop() : p === 'casino' ? casino() : p === 'stay' ? stay() : p === 'saved' ? savedPage() : p === 'v' ? venue(a) : p === 'event' ? event(+a) : home();
     view.innerHTML = html; view.className = 'p-' + (p || 'home');
     document.body.dataset.page = p || 'home';
     const sub = deep || p === 'floor'; $('#top').className = sub ? 'deep' : '';
     $('#top').innerHTML = (sub ? `<button type="button" data-back aria-label="${T('back')}">${ic('back')}</button>${p === 'floor' ? `<h1 class="tt">${T('floors')} <span class="when" id="fw"></span></h1>` : `<span class="tt">${esc(p === 'v' ? V[a]?.n : '')}</span>`}` : `<a class="logo" href="#/">${T('brand')}</a>`)
       + `<button type="button" data-menu aria-label="${T('menuT')}">${HM}</button>`;
     if (!p || !$('.venue,.event,.ch,.levels', view)) wireHome();
-    if ($('.levels', view)) wireLevels();
+    if ($('.levels', view)) wireLevels(); if (p === 'saved') wireSaved(); $('#toast')?.classList.remove('on');
     if ($('#scene')) document.body.dataset.page = 'home'; bgNow();
     document.title = (p === 'v' ? V[a]?.n + ' · ' : p === 'event' ? D.events[+a]?.t + ' · ' : '') + T('brand');
     if (!keep) { cur = h; history.replaceState({ ...history.state, seen: 1 }, ''); scrollTo(0, back ? pos[h] || 0 : p === 'floor' && a ? stopY(a) : 0); }
@@ -491,6 +549,7 @@
     else if (d.word || 'langs' in d) { const x = a.parentNode, was = x.classList.contains('on'); fold(); spread(x, !was); }
     else if (d.opt) choose(...d.opt.split(':'));
     else if ('help' in d) { const n = a.getAttribute('aria-expanded') !== 'true', b = $('#hpb'); a.setAttribute('aria-expanded', n); b.inert = !n; b.classList.toggle('on', n); if (n) setTimeout(() => b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 320); }
+    else if (d.heart) toggleHeart(a);
     else if (d.spot) { H0.id = d.spot; draw(); }
     else if (d.dial) toFloor(d.dial);
     else if ('now' in d) { windClock(); H0.v = null; if ($('#scene')) ride(); else { H0.id = null; drawLevels(); } }
