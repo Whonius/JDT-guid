@@ -282,6 +282,8 @@
   }
   const drawLevels = () => { // 시간 바를 움직이면 모든 층의 영업 상태와 배경이 함께 바뀜
     atHome(() => $$('.levels [data-s]').forEach(e => { const id = e.dataset.s; e.className = `vc ${mode(status(id))}${isOpen(id) ? ' lit' : ''}`; $('.vs', e).innerHTML = stat(id, true); }));
+    atHome(() => $$('.sv li').forEach(e => { const id = e.dataset.id, lit = isOpen(id); e.classList.toggle('lit', lit); e.classList.toggle('soon', lit && mode(status(id)) === 'soon'); $('.vs', e).innerHTML = stat(id, true); }));
+    if (!$('#day')) return bgNow(); // 저장한 곳이 비어 있으면 시계가 없음
     $('#fw').textContent = H0.v === null ? T('when_now') : hm(H0.v);
     if (H0.v === null) $('#day').value = nowV(); $('#day').setAttribute('aria-valuetext', hm(+$('#day').value)); setClock(); bgNow();
   };
@@ -292,6 +294,7 @@
   };
   addEventListener('scroll', spy, { passive: true });
   const wireLevels = () => {
+    if (!$('#day')) return drawLevels();
     wireClock(); $('#day').value = H0.v ?? nowV(); $('#day').addEventListener('input', e => { H0.v = +e.target.value; H0.id = null; drawLevels(); });
     $$('[data-fold]').forEach(d => d.addEventListener('toggle', () => { unfold[d.open ? 'add' : 'delete'](d.dataset.fold); spy(); })); drawLevels();
   };
@@ -344,8 +347,8 @@
   function savedPage() {
     const l = kept(), item = id => { const v = V[id], f = floorOf[id], c = catOf[id], sub = X.best(id) || (v.d === 'Modern Korean Casino' ? '' : v.d), h = today(id);
       return `<li data-id="${id}"><a class="sa" href="#/v/${id}">${pic(v.i)}<span><b>${esc(v.n)}</b>${sub ? `<i>${esc(sub)}</i>` : ''}</span></a>${heart(id, true)}
-        <div class="si">${stat(id)}${h ? `<span>${ic('clock')}${esc(h)}</span>` : ''}<a href="#/floor/${f}">${ic('pin')}${esc(f === 'R' ? T('rooms') : fl(f) + (c === 'shop' ? ' · ' + T('han') : c === 'casino' ? ' · ' + T('casino') : ''))}</a></div><button type="button" class="gp" data-grip>${ic('grip')}</button></li>`; };
-    return `<header class="ch saved"><h1>${T('saved')}</h1><p>${T(l.length ? l.length > 1 ? 'savedTip' : 'm_saved' : 'savedNo')}</p></header><section class="pad">${l.length ? `<ul class="sv">${l.map(item).join('')}</ul>` : `<a class="wide" href="#/dine">${T('dine')}${ic('next')}</a><a class="wide" href="#/stay">${T('fac')}${ic('next')}</a><a class="wide" href="#/shop">${T('shop')}${ic('next')}</a>`}</section>`;
+        <div class="si"><span class="vs"></span>${h ? `<span>${ic('clock')}${esc(h)}</span>` : ''}<a href="#/floor/${f}">${ic('pin')}${esc(f === 'R' ? T('rooms') : fl(f) + (c === 'shop' ? ' · ' + T('han') : c === 'casino' ? ' · ' + T('casino') : ''))}</a></div><button type="button" class="gp" data-grip>${ic('grip')}</button></li>`; };
+    return `<section class="levels kept">${l.length ? `<ul class="sv">${l.map(item).join('')}</ul>${timeBar()}` : `<p class="none">${T('savedNo')}</p>${[['dine', 'dine'], ['stay', 'fac'], ['shop', 'shop']].map(([h, t]) => `<a class="wide" href="#/${h}">${T(t)}${ic('next')}</a>`).join('')}`}</section>`;
   }
   function wireSaved() {
     const ul = $('.sv'); if (!ul) return; const items = () => [...ul.children], calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -363,10 +366,10 @@
       }
       li.style.transform = `translateY(${want - li.offsetTop}px) scale(1.02)`;
     };
-    const roll = () => { if (!g) return; const d = g.y < 110 ? -7 : g.y > innerHeight - 90 ? 7 : 0; if (d) { scrollBy(0, d); place(); } g.raf = requestAnimationFrame(roll); };
+    const roll = () => { if (!g) return; if (Math.abs(g.y - g.y0) > 8) g.far = true; const d = !g.far ? 0 : g.y < 110 ? -7 : g.y > innerHeight - 180 ? 7 : 0; if (d) { scrollBy(0, d); place(); } g.raf = requestAnimationFrame(roll); };
     ul.addEventListener('pointerdown', e => {
-      const b = e.target.closest('.gp'); if (!b || e.button) return; e.preventDefault(); b.focus({ preventScroll: true }); const li = b.closest('li');
-      g = { li, b, y: e.clientY, at: e.clientY + scrollY - li.offsetTop, raf: 0 }; b.setPointerCapture(e.pointerId); li.classList.add('up'); g.raf = requestAnimationFrame(roll); place();
+      const b = e.target.closest('.gp'); if (!b || e.button) return; e.preventDefault(); b.focus({ preventScroll: true, focusVisible: false }); const li = b.closest('li');
+      g = { li, b, y: e.clientY, y0: e.clientY, at: e.clientY + scrollY - li.offsetTop, raf: 0 }; b.setPointerCapture(e.pointerId); li.classList.add('up'); g.raf = requestAnimationFrame(roll); place();
     });
     ul.addEventListener('pointermove', e => { if (g) { g.y = e.clientY; place(); } });
     const drop = () => { if (!g) return; const li = g.li, from = li.style.transform; cancelAnimationFrame(g.raf); g = null; li.classList.remove('up'); li.style.transform = ''; if (!calm) li.animate([{ transform: from }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.3,.8,.2,1)' }); store1(); };
@@ -459,8 +462,8 @@
     const html = p === 'floor' ? levels(a) : p === 'dine' ? dine() : p === 'shop' ? shop() : p === 'casino' ? casino() : p === 'stay' ? stay() : p === 'saved' ? savedPage() : p === 'v' ? venue(a) : p === 'event' ? event(+a) : home();
     view.innerHTML = html; view.className = 'p-' + (p || 'home');
     document.body.dataset.page = p || 'home';
-    const sub = deep || p === 'floor'; $('#top').className = sub ? 'deep' : '';
-    $('#top').innerHTML = (sub ? `<button type="button" data-back aria-label="${T('back')}">${ic('back')}</button>${p === 'floor' ? `<h1 class="tt">${T('floors')} <span class="when" id="fw"></span></h1>` : `<span class="tt">${esc(p === 'v' ? V[a]?.n : '')}</span>`}` : `<a class="logo" href="#/">${T('brand')}</a>`)
+    const time = p === 'floor' ? 'floors' : p === 'saved' ? 'saved' : '', sub = deep || time; $('#top').className = sub ? 'deep' : '';
+    $('#top').innerHTML = (sub ? `<button type="button" data-back aria-label="${T('back')}">${ic('back')}</button>${time ? `<h1 class="tt">${T(time)} <span class="when" id="fw"></span></h1>` : `<span class="tt">${esc(p === 'v' ? V[a]?.n : '')}</span>`}` : `<a class="logo" href="#/">${T('brand')}</a>`)
       + `<button type="button" data-menu aria-label="${T('menuT')}">${HM}</button>`;
     if (!p || !$('.venue,.event,.ch,.levels', view)) wireHome();
     if ($('.levels', view)) wireLevels(); if (p === 'saved') wireSaved(); $('#toast')?.classList.remove('on');
