@@ -150,14 +150,31 @@
     const x = $(`[data-word=${k}]`).parentNode, { width, height } = x.getBoundingClientRect(); H0[k] = v; ride();
     const y = $(`[data-word=${k}]`).parentNode; y.style.transition = 'none'; y.style.width = width + 'px'; y.style.height = height + 'px'; y.classList.add('on'); void y.offsetWidth; y.style.transition = ''; spread(y, false); $('.xh', y).focus({ preventScroll: true });
   }
-  const CLOCK = `<svg viewBox="-24 -24 48 48">${`<circle r="22.5"/>`}${Array.from({ length: 12 }, (_, i) => `<path class="ck${i % 3 ? '' : ' q'}" d="M0-19V${i % 3 ? -17.2 : -15}" transform="rotate(${i * 30})"/>`).join('')}<path class="hh" d="M0 2.5V-9.5"/><path class="mh" d="M0 3.5V-15"/><circle class="pin" r="2"/></svg>`;
-  const timeBar = () => `<div class="hours-bar"><div class="tl"><div class="ticks" aria-hidden="true">${Array.from({ length: 49 }, (_, i) => `<i style="left:${(i / .48).toFixed(2)}%"${i % 12 ? i % 2 ? ' class="hf"' : '' : ` data-h="${String(i / 2 + 6 > 24 ? i / 2 - 18 : i / 2 + 6).padStart(2, '0')}"`}></i>`).join('')}</div>
-        <input type="range" id="day" min="360" max="1790" step="10" aria-label="${T('drag')}"><span class="clk" aria-hidden="true">${CLOCK}</span></div><button type="button" class="nowb" data-now aria-label="${T('toNow')}">${T('now')}</button></div>`;
-  const setClock = () => { // 시계가 시간 눈금 위를 움직이고, 바늘은 고른 시각을 가리킴
-    const c = $('.clk'); if (!c) return; const v = H0.v ?? nowV(), s = c.style;
-    s.setProperty('--p', Math.min(1, (v - 360) / 1440)); s.setProperty('--h', v / 2 + 'deg'); s.setProperty('--m', v * 6 + 'deg'); c.classList.toggle('dark', v < 420 || v >= 1080);
+  /* 시간 다이얼: 24시간을 120도 반원에 펼침(06시 -60도, 한 시간에 5도). 바늘을 돌리거나 눈금을 누르면 시각이 바뀌고, 가운데를 누르면 지금으로 */
+  const DIAL = `<svg class="tk" viewBox="-180 -180 360 360" aria-hidden="true">${Array.from({ length: 49 }, (_, i) => `<path class="${i % 12 ? i % 2 ? 'hf' : '' : 'q'}" d="M0-142V${i % 12 ? i % 2 ? -136 : -133 : -130}" transform="rotate(${i * 2.5 - 60})"/>`).join('')}<g>${['06', '12', '18', '24', '06'].map((t, i) => `<text y="-157" transform="rotate(${i * 30 - 60})">${t}</text>`).join('')}</g></svg>`;
+  const timeBar = () => `<div class="tdial"><input type="range" id="day" min="360" max="1790" step="10" aria-label="${T('drag')}"><i class="tring"></i><i class="tband"></i>${DIAL}<i class="tplate"></i>
+        <svg class="nd" viewBox="-180 -180 360 360" aria-hidden="true"><g><path class="a" d="M-3.4-92L-5-147.5Q-5-149-3.5-149H0V-92z"/><path class="b" d="M3.4-92L5-147.5Q5-149 3.5-149H0V-92z"/><path class="c" d="M-3.8-148.4H3.8"/></g></svg><button type="button" class="nowb" data-now><span></span></button></div>`;
+  const setClock = () => { // 바늘과 가운데 버튼을 고른 시각에 맞춤
+    const c = $('.tdial'); if (!c) return; const v = H0.v ?? nowV(), b = $('.nowb', c), t = T(H0.v === null ? 'now' : 'toNow');
+    b.classList.toggle('away', H0.v !== null); c.style.setProperty('--a', Math.min(1, (v - 360) / 1440) * 120 - 60 + 'deg'); if ($('span', b).textContent !== t) $('span', b).textContent = t;
   };
-  const windClock = () => { const c = $('.clk'); if (!c) return; c.classList.add('wind'); void c.offsetWidth; setTimeout(() => c.classList.remove('wind'), 700); };
+  const windClock = () => { const c = $('.tdial'); if (!c) return; c.classList.add('wind'); void c.offsetWidth; setTimeout(() => c.classList.remove('wind'), 700); };
+  function wireClock() {
+    const c = $('.tdial'), day = $('#day'); let g = null, eat = false;
+    const ang = e => { const o = c.getBoundingClientRect(); return Math.atan2(e.clientX - o.left, o.top - e.clientY) * 180 / Math.PI; }, cur = () => ((H0.v ?? nowV()) - 360) / 12 - 60;
+    const turn = a => { const v = Math.round((Math.max(-60, Math.min(60, a)) + 60) * 1.2) * 10 + 360, n = String(Math.min(1790, v)); if (H0.v !== null && day.value === n) return; day.value = n; day.dispatchEvent(new Event('input')); };
+    c.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button) return; eat = false; const a = ang(e), hub = !!e.target.closest('.nowb'), near = Math.abs(a - cur()) < 7;
+      g = { x: e.clientX, y: e.clientY, off: hub || near ? cur() - a : 0, moved: false }; if (!hub && !near) { windClock(); turn(a); }
+    });
+    c.addEventListener('pointermove', e => {
+      if (!g) return; if (!g.moved) { if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return; g.moved = eat = true; c.classList.remove('wind'); c.classList.add('turn'); try { c.setPointerCapture(e.pointerId); } catch { } }
+      turn(ang(e) + g.off);
+    });
+    for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, () => { g = null; c.classList.remove('turn'); });
+    c.addEventListener('pointerleave', () => { if (g && !g.moved) g = null; });
+    c.addEventListener('click', e => { if (eat && e.detail) { eat = false; e.stopPropagation(); } }, true); // 가운데에서 끌기 시작했을 때 '지금'이 눌리지 않게
+  }
   function home() {
     if (!H0.want) { const { m } = kst(); H0.want = m >= 1260 || m < 300 ? 'drink' : 'eat'; }
     return `<section class="scene" id="scene"><h1 class="say"></h1><div class="spot" aria-live="polite"></div>
@@ -180,7 +197,7 @@
     const mix = (list, x) => { const i = Math.min(last - 1, Math.floor(x)); return list[i] + (list[i + 1] - list[i]) * (x - i); };
     const inv = (list, y) => { if (y <= list[0]) return 0; for (let i = 0; i < last; i++) if (y <= list[i + 1]) return i + (y - list[i]) / (list[i + 1] - list[i]); return last; };
     const size = () => {
-      const s = box.getBoundingClientRect(), d = dial.getBoundingClientRect(), k = parseFloat(document.documentElement.style.getPropertyValue('--k')), low = $('.hours-bar', box).getBoundingClientRect().top - s.top - 10;
+      const s = box.getBoundingClientRect(), d = dial.getBoundingClientRect(), k = parseFloat(document.documentElement.style.getPropertyValue('--k')), low = $('.tring', box).getBoundingClientRect().top - s.top - 22;
       G = { top: s.top, dt: d.top - s.top, l: s.width / 2 - 124 * k, r: s.width / 2 + 135 * k, x: d.left - s.left + 5,
         rail: $$('[data-dial]', dial).map(b => { const q = b.getBoundingClientRect(); return q.top + q.height / 2 - s.top; }), tower: FLOORS.map((F, i) => Math.min(s.height - (1 - FY[F.f]) * 1280 * k, low - (last - i) * 4)) };
       if (t !== null) paint();
@@ -232,7 +249,7 @@
       $('.spot', box).innerHTML = `<a class="go" href="${me.href}"><b>${esc(isShop && !h.includes(id) ? T('shop') : id === 'TableGames' ? T('casino') : id === 'Standard' ? T('rooms') : V[id].n)}${ic('next')}</b>${stat(id)}<span class="ln">${esc(line)}</span></a>
         <div class="pls">${spots.length > 1 ? spots.map(x => `<button type="button" class="pl ${mode(status(x.id))}${isOpen(x.id) ? ' lit' : ''}" data-spot="${x.id}" aria-pressed="${x === me}">${esc(x.name)}</button>`).join('') : ''}</div>`;
       const pls = $('.spot .pls', box), cur1 = $('[aria-pressed=true]', pls); if (cur1) { pls.scrollLeft = sc || 0; const a = cur1.offsetLeft, z = a + cur1.offsetWidth; if (a < pls.scrollLeft + 16 || z > pls.scrollLeft + pls.clientWidth - 16) pls.scrollLeft = a - 20; }
-      const bar = $('.hours-bar'); $('.nowb', bar).setAttribute('aria-pressed', H0.v === null);
+      
       if (H0.v === null) $('#day').value = nowV(); $('#day').setAttribute('aria-valuetext', hm(m)); setClock();
     });
   }
@@ -240,10 +257,10 @@
   function wireHome() {
     const box = $('#scene'); rail = makeRail(box); if (H0.id) draw(); else ride();
     $('#day').value = H0.v ?? nowV();
-    $('#day').addEventListener('input', e => { H0.v = +e.target.value; ride(); });
+    wireClock(); $('#day').addEventListener('input', e => { H0.v = +e.target.value; ride(); });
     // 화면을 쓸어 올리고 내리면 한 층씩 이동
     let y = null, x = 0;
-    box.addEventListener('touchstart', e => { const t = e.touches[0]; y = e.touches.length === 1 && !e.target.closest('.word,.dial,.grab,.hours-bar') ? t.clientY : null; x = t.clientX; }, { passive: true });
+    box.addEventListener('touchstart', e => { const t = e.touches[0]; y = e.touches.length === 1 && !e.target.closest('.word,.dial,.grab,.tdial') ? t.clientY : null; x = t.clientX; }, { passive: true });
     box.addEventListener('touchend', e => { if (y === null) return; const t = e.changedTouches[0], dy = t.clientY - y; y = null; if (Math.abs(dy) < 45 || Math.abs(dy) < Math.abs(t.clientX - x)) return; if (e.cancelable) e.preventDefault(); step(dy < 0 ? 1 : -1); });
   }
   /* ---------- 층별: 모든 층을 한 줄로 잇고, 왼쪽 층 버튼으로 오르내림 ---------- */
@@ -264,7 +281,7 @@
   }
   const drawLevels = () => { // 시간 바를 움직이면 모든 층의 영업 상태와 배경이 함께 바뀜
     atHome(() => $$('.levels [data-s]').forEach(e => { const id = e.dataset.s; e.className = `vc ${mode(status(id))}${isOpen(id) ? ' lit' : ''}`; $('.vs', e).innerHTML = stat(id, true); }));
-    $('#fw').textContent = H0.v === null ? T('when_now') : hm(H0.v); $('.nowb').setAttribute('aria-pressed', H0.v === null);
+    $('#fw').textContent = H0.v === null ? T('when_now') : hm(H0.v);
     if (H0.v === null) $('#day').value = nowV(); $('#day').setAttribute('aria-valuetext', hm(+$('#day').value)); setClock(); bgNow();
   };
   const stopY = f => { const s = $(`[data-stop="${f}"]`); return s ? s.getBoundingClientRect().top + scrollY - 56 : 0; };
@@ -274,7 +291,7 @@
   };
   addEventListener('scroll', spy, { passive: true });
   const wireLevels = () => {
-    $('#day').value = H0.v ?? nowV(); $('#day').addEventListener('input', e => { H0.v = +e.target.value; H0.id = null; drawLevels(); });
+    wireClock(); $('#day').value = H0.v ?? nowV(); $('#day').addEventListener('input', e => { H0.v = +e.target.value; H0.id = null; drawLevels(); });
     $$('[data-fold]').forEach(d => d.addEventListener('toggle', () => { unfold[d.open ? 'add' : 'delete'](d.dataset.fold); spy(); })); drawLevels();
   };
 
