@@ -127,8 +127,10 @@
     try { return fn(); } finally { sim = null; }
   };
   const picks = () => { // 문장에 맞는 업장: 곧 닫지 않는 곳, 연 곳, 먼저 여는 곳 순서
-    const l = JDT.PICK[H0.want][H0.who] || JDT.PICK[H0.want].all, { m } = kst();
-    const am = H0.want === 'eat' && m >= 300 && m < 660 ? [...JDT.MORNING, ...l] : l, u = [...new Set(am)];
+    const P = JDT.PICK[H0.want], l = P[H0.who] || P.all, { m } = kst(), fit = id => H0.who !== 'kids' || !JDT.BAR.includes(id), good = id => status(id)?.left > 60;
+    const am = H0.want === 'eat' && m >= 300 && m < 660 ? [...JDT.MORNING.filter(fit), ...l] : l, u = [...new Set(am)];
+    // 고른 조건의 가게가 모두 닫았거나 곧 닫으면, 같은 목적의 다른 곳 중 아직 여는 곳을 더함. 99밸리는 카지노 층 식당이라 한국어 화면과 아이와 함께일 때는 뺌
+    if (!u.some(good)) u.push(...new Set([...Object.values(P).flat(), ...(H0.want === 'eat' && lang !== 'ko' && H0.who !== 'kids' ? ['99Valley'] : [])].filter(id => good(id) && fit(id) && !u.includes(id))));
     const rank = id => { const s = status(id); if (H0.want === 'drink' && id === 'Pocha' && m < 1020 && (m >= 300 || !s.open)) return 11020 - m; /* 포차 아침 영업은 식사용 */ return !s ? 9e6 : !s.open ? 1e4 + s.wait : s.left <= 60 ? 1e3 : 0; };
     return u.map((id, i) => [id, rank(id) + i]).sort((x, y) => x[1] - y[1]).map(x => x[0]);
   };
@@ -239,7 +241,7 @@
         const w = $('.say', box), focus = document.activeElement?.dataset?.word;
         w.innerHTML = T('sentence').replace('[when]', H0.v === null ? `<span class="when">${esc(when)}</span>` : esc(T('when_at', { t: '#' })).replace('#', `<span class="when">${hm(m)}</span>`)).replace('[who]', word('who', JDT.WHO)).replace('[want]', word('want', Object.keys(JDT.PICK))).replace(/\|/g, '<br>');
         w.dataset.txt = T('sentence').replace('[when]', when).replace('[who]', T('who_' + H0.who)).replace('[want]', T('want_' + H0.want)).replace('|', ' ');
-        if (focus) $(`[data-word=${focus}]`, w)?.focus();
+        w.setAttribute('aria-label', w.dataset.txt); if (focus) $(`[data-word=${focus}]`, w)?.focus();
       }
       const spot = $('.spot', box); if (from !== order) { spot.classList.remove('rise', 'sink'); void spot.offsetWidth; spot.classList.add(order < from ? 'rise' : 'sink'); } box.dataset.o = order;
       rail?.go(order); bgNow();
@@ -415,7 +417,7 @@
     const tales = !isShop && v.s?.length ? `<section class="pad"><h2>${T('about')}</h2>${stories(v.s, id)}</section>` : '';
     const mates = FLOORS.find(x => x.f === f).v.filter(x => x !== id && (room || catOf[x] !== 'shop' || isShop)), near = room ? mates : sortNow(mates);
     return `<article class="venue ${c}"><div class="hero"><div class="snap many" data-gal="${id}">${g.slice(0, 6).map((k, i) => pic(k, v.n, i === 0)).join('')}</div><button type="button" class="cnt" data-photos="${id}">${T('photos', { n: g.length })}</button></div>
-      <header class="vh"><a class="vf" href="#/floor/${f}">${f === 'R' ? ic('floors') : f + '<small>F</small>'}</a><div><h1>${esc(v.n)}</h1><p>${esc(v.d === 'Modern Korean Casino' ? '' : v.d)}</p></div>${heart(id, kept().includes(id))}</header>
+      <header class="vh"><a class="vf" href="#/floor/${f}" aria-label="${esc(fl(f))}">${f === 'R' ? ic('floors') : f + '<small>F</small>'}</a><div><h1>${esc(v.n)}</h1><p>${esc(v.d === 'Modern Korean Casino' ? '' : v.d)}</p></div>${heart(id, kept().includes(id))}</header>
       <div class="pad facts">${stat(id)}${best ? `<p class="best">${esc(best)}</p>` : ''}${c === 'casino' ? `<p class="best">${T('casinoNote')}</p>` : ''}${room ? `<dl class="hours"><div><dt>${T('size')}</dt><dd>${room.m2}m²</dd></div><div><dt>${T('view')}</dt><dd>${room.view.map(x => T(x)).join(' / ')}</dd></div><div><dt>${T('bed')}</dt><dd>${room.bed.map(x => T(x)).join(' / ')}</dd></div></dl>` : hoursTable(id)}${note ? `<p class="note">${esc(note)}</p>` : ''}${acts ? `<div class="acts">${acts}</div>` : ''}</div>
       ${isShop ? mapHtml + brands : menuHtml + tales + mapHtml}
       ${room ? `<section class="pad"><h2>${T('allRooms')}</h2><p class="note">${D.rooms.map(x => esc(x.t)).join(' · ')}</p></section>` : ''}
@@ -456,6 +458,8 @@
   const pos = {}; let cur = null;
   function render(keep) {
     const h = location.hash.replace(/^#\/?/, ''), [p, a] = h.split('/');
+    const NAME = { floor: 'floors', dine: 'dine', shop: 'shop', casino: 'casino', stay: a === 'rooms' ? 'rooms' : 'fac', saved: 'saved' };
+    if (p && !NAME[p] && !(p === 'v' && V[a]) && !(p === 'event' && D.events[+a])) { history.replaceState(history.state, '', '#/'); return render(keep); } // 없는 주소는 홈으로
     const view = $('#view'), deep = p === 'v' || p === 'event';
     if (cur !== null && !keep) pos[cur] = scrollY;
     if (p === 'stay') stayTab = a === 'rooms' ? 'rooms' : 'amen';
@@ -468,7 +472,7 @@
     if (!p || !$('.venue,.event,.ch,.levels', view)) wireHome();
     if ($('.levels', view)) wireLevels(); if (p === 'saved') wireSaved(); $('#toast')?.classList.remove('on');
     if ($('#scene')) document.body.dataset.page = 'home'; bgNow();
-    document.title = (p === 'v' ? V[a]?.n + ' · ' : p === 'event' ? D.events[+a]?.t + ' · ' : '') + T('brand');
+    document.title = (p === 'v' ? V[a].n + ' · ' : p === 'event' ? D.events[+a].t + ' · ' : p ? T(NAME[p]) + ' · ' : '') + T('brand');
     if (!keep) { cur = h; history.replaceState({ ...history.state, seen: 1 }, ''); scrollTo(0, back ? pos[h] || 0 : p === 'floor' && a ? stopY(a) : 0); }
     spy();
     back = false;
@@ -505,15 +509,21 @@
   /* ---------- 검색: 장소, 메뉴, 브랜드 ---------- */
   function search(kind) {
     showOv(`<div class="pad sr"><label class="field">${ic('search')}<input id="q" type="search" autocomplete="off" placeholder="${T(kind === 'brand' ? 'findBrand' : 'search')}" aria-label="${T('search')}"></label><div id="hits" aria-live="polite"></div></div>`, 'full');
-    const norm = s => (s || '').toLowerCase().replace(/[\s'’.·&-]/g, ''), bx = brandIx();
+    const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().replace(/ʌ/g, 'a').replace(/[\s'’.,·&-]/g, ''), bx = brandIx();
+    // 다른 이름으로 찾기: 한 글자는 똑같을 때만, 두 글자부터 앞부분 일치, 한글·한자·가나는 가운데 일치도, 문장 속에 낱말이 들어 있어도 찾음("수영장 어디예요")
+    const latin = w => /^[\x00-\x7f]+$/.test(w), hit = (ws, q) => ws.split(' ').map(norm).some(w => w && (w === q || (q.length > 1 && w.startsWith(q)) || (!latin(w) && q.length > 1 && w.includes(q)) || (w.length > (latin(w) ? 3 : 1) && q.includes(w))));
+    const bw = Object.fromEntries(Object.entries(JDT.BRAND_WORDS).map(([k, w]) => [norm(k), w])), same = (ws, q) => ws.split(' ').some(w => norm(w) === q), isB = (t, q) => norm(t).includes(q) || (bw[norm(t)] && hit(bw[norm(t)], q));
     const dx = dineAll.flatMap(id => (V[id].m || []).filter(x => x.t).map(x => ({ id, x })));
     const go = () => {
       const q = norm($('#q').value), out = [];
       if (!q) { $('#hits').innerHTML = kind === 'brand' ? `<h3>${T('brandT')}</h3><ul class="names">${bx.slice().sort((a, b) => a.b.t.localeCompare(b.b.t)).map(b => `<li><button type="button" data-brand="${b.id}:${b.i}"><b>${esc(b.b.t)}</b><small>${esc(V[b.id].n)} · ${fl(floorOf[b.id])}</small></button></li>`).join('')}</ul>` : rows(sortNow(dineAll).slice(0, 3)); return; }
-      const pl = kind === 'brand' ? [] : Object.keys(V).filter(id => norm(V[id].n + V[id].d + id + X.best(id)).includes(q)).slice(0, 8); if (pl.length) out.push(`<h3>${T('places')}</h3>${rows(pl)}`);
+      const all = kind !== 'brand', lv = all && q.match(/^l?(\d{1,2})(층|f|楼|樓|階|floor)?$/), F = lv && FLOORS.find(x => x.f === lv[1]);
+      const go2 = [...(F ? [[`#/floor/${F.f}`, fl(F.f), X.floor(F.f)]] : []), ...(all ? JDT.PAGES.filter(x => norm(T(x[1])) === q || hit(x[3], q)).map(x => ['#/' + x[0], T(x[1]), T(x[2])]) : [])], ev = all ? D.events.map((e, i) => [`#/event/${i}`, e.t, e.c]).filter(e => hit(JDT.EVENT_WORDS, q) || norm(e[1]).includes(q)) : [];
+      const links = (h, l) => l.length && out.push(`<h3>${T(h)}</h3><ul class="names">${l.map(([u, n, d]) => `<li><a href="${u}"><b>${esc(n)}</b><small>${esc(d)}</small></a></li>`).join('')}</ul>`); links('pages', go2);
+      const pl = all ? [...new Set([...Object.keys(V).filter(id => norm(V[id].n).includes(q)), ...JDT.WORDS.filter(x => hit(x[1], q)).sort((x, y) => same(y[1], q) - same(x[1], q)).flatMap(x => x[0]), ...Object.keys(V).filter(id => norm(V[id].d + id + X.best(id)).includes(q))])].slice(0, 8) : []; if (pl.length) out.push(`<h3>${T('places')}</h3>${rows(pl)}`); links('evt', ev);
       const ds = kind === 'brand' ? [] : dx.filter(d => norm(d.x.t).includes(q)).slice(0, 12); if (ds.length) out.push(`<h3>${T('dishes')}</h3><ul class="names">${ds.map(d => `<li><a href="#/v/${d.id}"><b>${esc(d.x.t)}</b><small>${esc(d.x.c.replace(/[￦₩]\s*/g, '₩'))} · ${esc(V[d.id].n)} · ${fl(floorOf[d.id])}</small></a></li>`).join('')}</ul>`);
-      const bs = bx.filter(b => norm(b.b.t).includes(q)).slice(0, 30); if (bs.length) out.push(`<h3>${T('brandT')}</h3><ul class="names">${bs.map(b => `<li><button type="button" data-brand="${b.id}:${b.i}"><b>${esc(b.b.t)}</b><small>${esc(V[b.id].n)} · ${fl(floorOf[b.id])}</small></button></li>`).join('')}</ul>`);
-      $('#hits').innerHTML = out.join('') || `<p class="note">${T('noHit')}</p>`;
+      const bs = bx.filter(b => isB(b.b.t, q)).slice(0, 30); if (bs.length) out.push(`<h3>${T('brandT')}</h3><ul class="names">${bs.map(b => `<li><button type="button" data-brand="${b.id}:${b.i}"><b>${esc(b.b.t)}</b><small>${esc(V[b.id].n)} · ${fl(floorOf[b.id])}</small></button></li>`).join('')}</ul>`);
+      $('#hits').innerHTML = out.join('') || `<p class="note">${T('noHit')}</p><a class="wide" href="tel:15331234">${ic('call')}${T('askTel')} 1533-1234</a>`;
     };
     $('#q').addEventListener('input', go); go();
   }
