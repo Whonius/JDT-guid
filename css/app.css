@@ -217,6 +217,14 @@ body:has(.levels) #top{background:#0b1a2e99;-webkit-backdrop-filter:blur(16px);b
 .sb{position:relative;z-index:1;display:grid}.sb .ht,.sb .gp{width:44px;height:44px}
 .gp{display:grid;place-items:center;color:var(--sub);cursor:grab;touch-action:none}.sv li:only-child .gp{visibility:hidden}.sv li.lit{background:#ffffff1c;border-color:#ffffff4d}.sv li.soon{background:#ff6b0033;border-color:#ff9a4d}.sv li.up{z-index:3;background:#33455c;box-shadow:0 12px 30px #0006}.up .gp{cursor:grabbing;color:#fff}.sv .gone>:not(.sb){opacity:.4}
 .mf+.mf{margin-top:-2px}.mf em{font-style:normal;color:var(--pt);margin-left:2px}.sm1>.ic:first-child{color:var(--pt);fill:currentColor}
+/* 접힌 시계: 목록을 넘기면 아래로 내려가고 작은 버튼만 남음 */
+.levels .tdial{transition:transform .38s cubic-bezier(.3,.8,.2,1),visibility .38s}.levels::after{transition:height .3s}.mini .tdial{transform:translateY(calc(var(--u)*130));visibility:hidden}.levels.mini::after{height:calc(84px + env(safe-area-inset-bottom,0px))}
+.tpill{position:fixed;z-index:6;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:7px;min-height:44px;padding:0 18px 0 14px;border-radius:22px;background:var(--pt);color:#14252b;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 4px 16px #0006;opacity:0;visibility:hidden;transform:translate(-50%,24px);transition:opacity .2s,transform .35s cubic-bezier(.3,.8,.2,1),visibility .2s}.mini .tpill{opacity:1;visibility:visible;transform:translate(-50%,0)}.tpill .ic{width:20px;height:20px}.tpill.away{background:#fff}.kept:has(textarea:focus) .tpill{visibility:hidden}
+@media(prefers-reduced-motion:reduce){.levels .tdial,.tpill{transition:none}}
+/* 빈 저장 목록의 추천 */
+.kept h2{font-size:18px;margin:10px 4px 10px}.rc{display:grid;gap:8px}.rc li{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;gap:4px}.rc .ht{color:#fff}.rc .ht[aria-pressed=true]{color:var(--pt)}.go3{display:flex;gap:8px;margin-top:18px}.go3 .wide{margin:0;flex:1;width:auto;padding:0 8px;text-align:center}
+/* 공유와 설치 */
+#toast .i-share .ic,#toast .i-globe .ic{fill:none}.wide.main{background:var(--ink);color:#fff}.url{overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;padding:14px;border-radius:12px;background:var(--soft)}.steps{padding-left:22px;display:grid;gap:12px;font-size:17px}.steps .ic{display:inline-block;vertical-align:-5px}.ins{width:100%}.ins .ic:last-of-type{width:24px;height:24px}
 /* 휴대폰을 가로로 눕혔을 때: 홈도 아래로 넘길 수 있고, 시계는 작게 */
 @media(orientation:landscape) and (max-height:460px){.scene{touch-action:pan-y}[data-page=home] #top{background:#0b1a2ef2}[data-page=home] #bg::after{background:#06101fb3}.tdial,.levels::after{--u:.66px}.nowb span{font-size:14px;top:7px}}
 /* 아주 좁은 화면에서는 설명을 줄이지 않고 모두 보여 줌 */

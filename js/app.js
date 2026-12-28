@@ -20,6 +20,7 @@
   };
   Object.assign(I, { menu: '<path d="M3 7h18M3 12h18M3 17h18"/>', gift: '<path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C9 7 7 6 7 4.5S10 2 12 7c2-5 5-4 5-2.500S15 7 12 7z"/>'.replace('.500', '.5'),
     spark: '<path d="M12 3l2.200 6.300L20.500 12l-6.300 2.700L12 21l-2.200-6.300L3.500 12l6.300-2.700z"/>'.replace(/(\d\.\d)00/g, '$1'), bed: '<path d="M3 6v13M3 15h18v4M21 15v-3a3 3 0 00-3-3h-8v6M6.5 9.5h0"/>' });
+  I.share = '<path d="M12 15V3.5M7.5 7.500L12 3l4.500 4.500M6 11H4.500v10h15V11H18"/>'.replace(/\.500/g, '.5');
   const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
   const pic = (k, alt = '', eager) => k ? `<img src="img/${k}.webp" alt="${esc(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : '<span class="nopic"></span>';
 
@@ -159,6 +160,7 @@
   const DIAL = `<svg class="tk" viewBox="-180 -180 360 360" aria-hidden="true">${Array.from({ length: 49 }, (_, i) => `<path class="${i % 12 ? i % 2 ? 'hf' : '' : 'q'}" d="M0-142V${i % 12 ? i % 2 ? -136 : -133 : -130}" transform="rotate(${i * 2.5 - 60})"/>`).join('')}<g>${['06', '12', '18', '24', '06'].map((t, i) => `<text y="-157" transform="rotate(${i * 30 - 60})">${t}</text>`).join('')}</g></svg>`;
   const timeBar = () => `<div class="tdial"><input type="range" id="day" min="360" max="1790" step="10" aria-label="${T('drag')}"><i class="tring"></i><i class="tband"></i>${DIAL}<i class="tplate"></i>
         <svg class="nd" viewBox="-180 -180 360 360" aria-hidden="true"><g><path class="a" d="M-3.4-92L-5-147.5Q-5-149-3.5-149H0V-92z"/><path class="b" d="M3.4-92L5-147.5Q5-149 3.5-149H0V-92z"/><path class="c" d="M-3.8-148.4H3.8"/></g></svg><button type="button" class="nowb" data-now><span></span></button></div>`;
+  const miniClock = () => `<button type="button" class="tpill" data-clock aria-label="${T('drag')}">${ic('clock')}<span></span></button>`; // 목록을 넘기는 동안 시계 대신 보이는 작은 버튼
   const setClock = () => { // 바늘과 가운데 버튼을 고른 시각에 맞춤
     const c = $('.tdial'); if (!c) return; const v = H0.v ?? nowV(), b = $('.nowb', c), t = T(H0.v === null ? 'now' : 'toNow');
     b.classList.toggle('away', H0.v !== null); c.style.setProperty('--a', Math.min(1, (v - 360) / 1440) * 120 - 60 + 'deg'); if ($('span', b).textContent !== t) $('span', b).textContent = t;
@@ -282,7 +284,7 @@
       return `<section class="stop" data-stop="${F.f}"><header class="fh"><span class="huge" aria-hidden="true">${F.f === 'R' ? BED : F.f}</span><h2>${X.floor(F.f)}</h2></header>${JDT.MAP[F.f] ? `${mapBox(F.f)}<p class="note">${T('tapMap')}</p>` : ''}<div class="vl">${list}</div></section>`;
     };
     return `<section class="levels"><p class="legend">${Object.keys(MODES).map(k => `<span class="st ${k}"><span class="sw">${T(MODES[k])}</span></span>`).join('')}</p>
-      <div class="lift"><div class="panel" role="group" aria-label="${T('floors')}">${FLOORS.map(F => `<button type="button" data-go="${F.f}" aria-label="${esc(fl(F.f) + ' ' + X.floor(F.f))}">${F.f === 'R' ? BED : F.f}</button>`).join('')}</div><div class="stops">${FLOORS.map(stop).join('')}</div></div>${timeBar()}</section>`;
+      <div class="lift"><div class="panel" role="group" aria-label="${T('floors')}">${FLOORS.map(F => `<button type="button" data-go="${F.f}" aria-label="${esc(fl(F.f) + ' ' + X.floor(F.f))}">${F.f === 'R' ? BED : F.f}</button>`).join('')}</div><div class="stops">${FLOORS.map(stop).join('')}</div></div>${timeBar()}${miniClock()}</section>`;
   }
   const drawLevels = () => { // 시간 바를 움직이면 모든 층의 영업 상태와 배경이 함께 바뀜
     atHome(() => $$('.levels [data-s]').forEach(e => { const id = e.dataset.s; e.className = `vc ${mode(status(id))}${isOpen(id) ? ' lit' : ''}`; $('.vs', e).innerHTML = stat(id, true); }));
@@ -290,6 +292,7 @@
     if (!$('#day')) return bgNow(); // 저장한 곳이 비어 있으면 시계가 없음
     $('#fw').textContent = H0.v === null ? T('when_now') : hm(H0.v);
     if (H0.v === null) $('#day').value = nowV(); $('#day').setAttribute('aria-valuetext', hm(+$('#day').value)); setClock(); bgNow();
+    $('.tpill').classList.toggle('away', H0.v !== null); $('.tpill span').textContent = H0.v === null ? `${T('now')} ${hm(kst().m)}` : hm(H0.v);
   };
   const stopY = f => { const s = $(`[data-stop="${f}"]`); return s ? s.getBoundingClientRect().top + scrollY - 56 : 0; };
   const spy = () => { // 지금 보고 있는 층을 왼쪽 버튼에 표시
@@ -297,6 +300,14 @@
     $$('[data-go]').forEach(b => b.setAttribute('aria-pressed', b.dataset.go === at.dataset.stop));
   };
   addEventListener('scroll', spy, { passive: true });
+  /* 목록을 넘기면 시계를 접어 화면을 넓게 쓰고, 맨 위로 오거나 작은 버튼을 누르면 다시 폄 */
+  let clockY = 0;
+  const foldClock = () => {
+    const l = $('.levels'); if (!l || !$('.tpill', l)) return;
+    if (scrollY < 24) { clockY = 0; l.classList.remove('mini'); } else if (Math.abs(scrollY - clockY) > 24 && !$('#day:focus-visible,.nowb:focus-visible', l)) l.classList.add('mini');
+  };
+  const openClock = byKey => { clockY = scrollY; $('.levels').classList.remove('mini'); if (byKey) $('#day').focus({ preventScroll: true }); };
+  addEventListener('scroll', foldClock, { passive: true });
   const wireLevels = () => {
     if (!$('#day')) return drawLevels();
     wireClock(); $('#day').value = H0.v ?? nowV(); $('#day').addEventListener('input', e => { H0.v = +e.target.value; H0.id = null; drawLevels(); });
@@ -350,11 +361,16 @@
     const d = kst().day, x = s.open ? HOURS[id].find(x => x.e === s.end && (on(x, d) || on(x, (d + 6) % 7))) : HOURS[id].find(x => x.s === s.at && on(x, s.day));
     return `<span class="st ${k}"><span class="sw">${T(MODES[k])}</span> <span class="sx">${dayWord(s)}${hm(x.s)}\u2060–\u2060${endHm(x.e)}</span></span>`;
   };
+  const ideas = () => { // 저장한 곳이 비었을 때: 지금 어울리는 식당 둘과 시설 둘
+    const was = H0.want, top = (w, n) => { H0.want = w; return picks().filter(id => isOpen(id)).slice(0, n); }, { m } = kst();
+    try { const l = [...top(m >= 1260 || m < 300 ? 'drink' : 'eat', 2), ...top('rest', 2)]; return [...new Set([...l, 'InfinityPool', 'Noknamu', 'Lounge38', 'JjimjilSpa'])].slice(0, 4); } finally { H0.want = was; }
+  };
   function savedPage() {
     const l = kept(), n = notes(), item = id => { const v = V[id], f = floorOf[id];
       return `<li data-id="${id}">${pic(v.i)}<div class="sa"><b><a class="nm" href="#/v/${id}">${esc(v.n)}</a> <a class="fl" href="#/floor/${f}">${esc(f === 'R' ? T('rooms') : fl(f))}</a></b><span class="vs"></span><label class="nt">${ic('pen')}<textarea rows="1" maxlength="100" enterkeyhint="done" placeholder="${T('noteAdd')}" aria-label="${T('note')}: ${esc(v.n)}">${esc(n[id] || '')}</textarea></label></div>
         <div class="sb">${heart(id, true)}<button type="button" class="gp" data-grip>${ic('grip')}</button></div></li>`; };
-    return `<section class="levels kept">${l.length ? `<ul class="sv">${l.map(item).join('')}</ul>${timeBar()}` : `<p class="none">${T('savedNo')}</p>${[['dine', 'dine'], ['stay', 'fac'], ['shop', 'shop']].map(([h, t]) => `<a class="wide" href="#/${h}">${T(t)}${ic('next')}</a>`).join('')}`}</section>`;
+    return `<section class="levels kept">${l.length ? `<ul class="sv">${l.map(item).join('')}</ul>${timeBar()}${miniClock()}` : `<p class="none">${T('savedNo')}</p><h2>${T('recNow')}</h2><ul class="rc">${ideas().map(id => `<li>${vcard(id)}${heart(id, false)}</li>`).join('')}</ul>
+      <nav class="go3">${[['dine', 'dine'], ['stay', 'fac'], ['shop', 'shop']].map(([h, t]) => `<a class="wide" href="#/${h}">${T(t)}</a>`).join('')}</nav>`}</section>`;
   }
   function wireSaved() {
     const ul = $('.sv'); if (!ul) return; const items = () => [...ul.children], calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -391,14 +407,31 @@
     ul.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches('textarea')) { e.preventDefault(); e.target.blur(); } });
   }
   let tip = 0;
-  const toast = () => { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); $('#app').append(t); }
-    t.innerHTML = `<span>${ic('heart')}${T('savedOk')}</span><a href="#/saved">${T('seeList')}</a>`; void t.offsetWidth; t.classList.add('on'); clearTimeout(tip); tip = setTimeout(() => t.classList.remove('on'), 3200); };
+  const toast = (msg = T('savedOk'), icon = 'heart', link = true) => { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); $('#app').append(t); }
+    t.innerHTML = `<span class="i-${icon}">${ic(icon)}${esc(msg)}</span>${link ? `<a href="#/saved">${T('seeList')}</a>` : ''}`; void t.offsetWidth; t.classList.add('on'); clearTimeout(tip); tip = setTimeout(() => t.classList.remove('on'), 3200); };
   function toggleHeart(b) {
     const id = b.dataset.heart, on = b.getAttribute('aria-pressed') !== 'true', li = b.closest('.sv li');
     b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', `${T(on ? 'unsave' : 'save')}: ${V[id].n}`); if (on && !matchMedia('(prefers-reduced-motion:reduce)').matches) $('.ic', b).animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.3)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' });
     if (li) { li.classList.toggle('gone', !on); li.parentNode.dispatchEvent(new Event('heart')); return; } // 목록에서는 흐리게만 두어 다시 누르면 제자리로 되돌릴 수 있음
     const l = kept().filter(x => x !== id); keep(on ? [...l, id] : l); if (on) toast(); else $('#toast')?.classList.remove('on');
   }
+
+  /* ---------- 공유: 업장, 이벤트, 저장한 목록의 주소를 보냄. 메모는 보내지 않음 ---------- */
+  const base = () => location.origin + location.pathname; // 받는 사람이 자기 언어를 고르도록 언어와 시각은 빼고 보냄
+  const listOf = a => [...new Set((a || '').split('-'))].filter(id => Object.hasOwn(V, id));
+  const copy = async s => {
+    try { await navigator.clipboard.writeText(s); return true; } catch { }
+    const t = document.createElement('textarea'); t.value = s; t.readOnly = true; t.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.append(t); t.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch { } t.remove(); return ok;
+  };
+  async function share() {
+    const [p, a] = location.hash.replace(/^#\/?/, '').split('/'), mine = p === 'saved' ? $$('.sv li:not(.gone)').map(li => li.dataset.id) : [];
+    if (p === 'saved' && !mine.length) return;
+    const url = base() + (p === 'saved' ? '#/list/' + mine.join('-') : location.hash), title = p === 'saved' || p === 'list' ? T('listTxt') : p === 'v' ? `${V[a].n} · ${T('brand')}` : document.title;
+    if (navigator.share) try { return await navigator.share({ title, text: title, url }); } catch (e) { if (e.name === 'AbortError') return; }
+    if (await copy(url)) toast(T('copied'), 'share', false); else showOv(`<div class="pad"><h2>${T('share')}</h2><p class="note">${T('noCopy')}</p><p class="url">${esc(url)}</p></div>`);
+  }
+  const listPage = ids => `<section class="pad"><h1>${T('list')}</h1><p class="note">${T('listTxt')}</p>${rows(ids)}<button type="button" class="wide main" data-keepall>${ic('heart')}${T('keepAll')}</button></section>`;
 
   /* ---------- 업장 상세 ---------- */
   function hoursTable(id) {
@@ -461,28 +494,40 @@
     ${kept().length ? plain('saved', 'saved', 'heart', 'm_saved', 'mf sm1').replace('</b>', ` <em>${kept().length}</em></b>`) : ''}
     <ul class="mg">${MENU.map(([u, k, i, d, g]) => `<li><a class="${k}" href="#/${u}"${here(u)}>${pic(shot(g), '', true)}${ic(i)}<span><b>${T(k)}</b><small>${T(d)}</small></span></a></li>`).join('')}</ul>
     <div class="ms">${plain('casino', 'casino', 'casino', 'm_casino', 'mq')}${plain('stay/rooms', 'rooms', 'bed', 'm_rooms', 'mq')}</div>
+    ${canInstall() ? `<button type="button" class="mf ins" data-install>${ic('install')}<span><b>${T('install')}</b><small>${T('m_install')}</small></span></button>` : ''}
     <section class="hp"><h2><button type="button" data-help aria-expanded="false" aria-controls="hpb">${T('help')}<i>${ic('next')}</i></button></h2><div id="hpb" inert><div><a class="big" href="tel:15331234">${ic('call')}<span><small>${T('helpC')}</small>1533-1234</span></a>
       <p>${T('follow')} <a href="${JDT.SNS.ig}" target="_blank" rel="noopener">Instagram</a> <a href="${JDT.SNS.xhs}" target="_blank" rel="noopener">${T('xhs')}</a></p>
       <p class="shows">${SHOWS.map(s => `<a href="#/v/GrandPlaza">${T(s.id)} ${nextShow(s).txt}</a>`).join('')}</p></div></div></section></nav>`, 'float'); };
+  /* ---------- 홈 화면에 추가: 안드로이드는 바로 설치, 아이폰은 방법 안내 ---------- */
+  I.install = '<path d="M7 3h10v18H7zM12 7.5v7M9 12l3 3 3-3"/>';
+  let ask = null; const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const canInstall = () => !matchMedia('(display-mode:standalone)').matches && !navigator.standalone && (ask || IOS);
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; });
+  addEventListener('appinstalled', () => { ask = null; });
+  function install() {
+    if (ask) { const e = ask; ask = null; closeOv(); e.prompt(); return; }
+    showOv(`<div class="pad"><h2>${T('install')}</h2><ol class="steps"><li>${T('ios1')} ${ic('share')}</li><li>${T('ios2')}</li></ol>${kept().length ? `<p class="note">${T('iosNote')}</p>` : ''}</div>`);
+  }
   const pos = {}; let cur = null;
   function render(keep) {
     const h = location.hash.replace(/^#\/?/, ''), [p, a] = h.split('/');
-    const NAME = { floor: 'floors', dine: 'dine', shop: 'shop', casino: 'casino', stay: a === 'rooms' ? 'rooms' : 'fac', saved: 'saved' };
-    if (p && !NAME[p] && !(p === 'v' && V[a]) && !(p === 'event' && D.events[+a])) { history.replaceState(history.state, '', '#/'); return render(keep); } // 없는 주소는 홈으로
-    const view = $('#view'), deep = p === 'v' || p === 'event';
+    const NAME = { floor: 'floors', dine: 'dine', shop: 'shop', casino: 'casino', stay: a === 'rooms' ? 'rooms' : 'fac', saved: 'saved', list: 'list' };
+    if (p && (!NAME[p] || (p === 'list' && !listOf(a).length)) && !(p === 'v' && V[a]) && !(p === 'event' && D.events[+a])) { history.replaceState(history.state, '', '#/'); return render(keep); } // 없는 주소는 홈으로
+    const view = $('#view'), deep = p === 'v' || p === 'event' || p === 'list';
     if (cur !== null && !keep) pos[cur] = scrollY;
     if (p === 'stay') stayTab = a === 'rooms' ? 'rooms' : 'amen';
-    const html = p === 'floor' ? levels(a) : p === 'dine' ? dine() : p === 'shop' ? shop() : p === 'casino' ? casino() : p === 'stay' ? stay() : p === 'saved' ? savedPage() : p === 'v' ? venue(a) : p === 'event' ? event(+a) : home();
+    const html = p === 'floor' ? levels(a) : p === 'dine' ? dine() : p === 'shop' ? shop() : p === 'casino' ? casino() : p === 'stay' ? stay() : p === 'saved' ? savedPage() : p === 'list' ? listPage(listOf(a)) : p === 'v' ? venue(a) : p === 'event' ? event(+a) : home();
     view.innerHTML = html; view.className = 'p-' + (p || 'home');
     document.body.dataset.page = p || 'home';
     const time = p === 'floor' ? 'floors' : p === 'saved' ? 'saved' : '', sub = deep || time; $('#top').className = sub ? 'deep' : '';
-    $('#top').innerHTML = (sub ? `<button type="button" data-back aria-label="${T('back')}">${ic('back')}</button>${time ? `<h1 class="tt">${T(time)} <span class="when" id="fw"></span></h1>` : `<span class="tt">${esc(p === 'v' ? V[a]?.n : T('evt'))}</span>`}` : `<a class="logo" href="#/">${T('brand')}</a>`)
+    $('#top').innerHTML = (sub ? `<button type="button" data-back aria-label="${T('back')}">${ic('back')}</button>${time ? `<h1 class="tt">${T(time)} <span class="when" id="fw"></span></h1>` : `<span class="tt">${esc(p === 'v' ? V[a]?.n : T(p === 'list' ? 'list' : 'evt'))}</span>`}` : `<a class="logo" href="#/">${T('brand')}</a>`)
+      + (deep || (p === 'saved' && kept().length) ? `<button type="button" data-share aria-label="${T('share')}">${ic('share')}</button>` : '')
       + `<button type="button" data-menu aria-label="${T('menuT')}">${HM}</button>`;
-    if (!p || !$('.venue,.event,.ch,.levels', view)) wireHome();
+    if (!p || $('#scene', view)) wireHome();
     if ($('.levels', view)) wireLevels(); if (p === 'saved') wireSaved(); $('#toast')?.classList.remove('on');
     if ($('#scene')) document.body.dataset.page = 'home'; bgNow();
     document.title = (p === 'v' ? V[a].n + ' · ' : p === 'event' ? D.events[+a].t + ' · ' : p ? T(NAME[p]) + ' · ' : '') + T('brand');
-    if (!keep) { cur = h; history.replaceState({ ...history.state, seen: 1 }, ''); scrollTo(0, back ? pos[h] || 0 : p === 'floor' && a ? stopY(a) : 0); }
+    if (!keep) { cur = h; history.replaceState({ ...history.state, seen: 1 }, ''); clockY = 0; scrollTo(0, back ? pos[h] || 0 : p === 'floor' && a ? stopY(a) : 0); }
     spy();
     back = false;
   }
@@ -547,10 +592,23 @@
   function setLang(id) {
     return new Promise((ok, no) => {
       const s = document.createElement('script'); s.src = `data/${id}.js`;
-      s.onload = () => { lang = id; D = window.JDT_DATA; V = D.venues; X = JDT.text(id); document.documentElement.lang = JDT.LANGS.find(l => l.id === id).html; document.body.className = 'l-' + id; store.set('jdt-lang', id); s.remove(); ok(); };
+      s.onload = () => { stash(id); lang = id; D = window.JDT_DATA; V = D.venues; X = JDT.text(id); document.documentElement.lang = JDT.LANGS.find(l => l.id === id).html; document.body.className = 'l-' + id; store.set('jdt-lang', id); s.remove(); ok(); };
       s.onerror = no; document.head.append(s);
     });
   }
+
+  /* ---------- 오프라인: 고른 언어의 내용과 목록 사진을 이 기기에 보관 ---------- */
+  const stash = id => {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.ready.then(r => setTimeout(() => r.active.postMessage({ keep: [`data/${id}.js`, ...(navigator.connection?.saveData ? [] : [...new Set(Object.values(V).map(v => `img/${v.i}.webp`)), ...Object.keys(JDT.MAP).map(f => `img/map${f}-${id === 'ko' ? 'ko' : 'en'}.webp`)])] }), 4000)).catch(() => { });
+  };
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+  const offline = () => { if (D && !navigator.onLine) toast(T('offline'), 'globe', false); };
+  addEventListener('offline', offline);
+  addEventListener('error', e => { // 받지 못한 사진: 큰 사진 자리에는 보관한 목록 사진을, 나머지는 빈칸을 보여 줌
+    const m = e.target; if (!(m instanceof HTMLImageElement) || m.src.startsWith('data:')) return; const id = m.closest('[data-gal]')?.dataset.gal, k = id && !m.dataset.alt && m.matches(':first-child') && `img/${V[id].i}.webp`;
+    m.dataset.alt = 1; m.src = k || 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  }, true);
 
   /* ---------- 누르기 ---------- */
   document.addEventListener('click', e => {
@@ -559,11 +617,15 @@
     const d = a.dataset;
     if (a.matches('a[href^="#"]')) { // 층 전환과 시트 안 이동은 방문 기록을 쌓지 않음
       if ('rep' in d || ovOpen) { e.preventDefault(); const u = a.getAttribute('href'); if (location.hash === u) { if (ovOpen) closeOv(); } else { if (ovOpen) { hideOv(); pos[cur] = scrollY; } location.replace(u); } }
-      else if (a.getAttribute('href') === (location.hash || '#/')) { e.preventDefault(); scrollTo({ top: 0, behavior: 'smooth' }); }
+      else if (a.getAttribute('href') === (location.hash || '#/')) { e.preventDefault(); if ($('.rc') && kept().length) return render(); scrollTo({ top: 0, behavior: 'smooth' }); }
       return;
     }
     if (d.set) { const first = !D; if (first) a.classList.add('on'); setLang(d.set).then(() => { if (ovOpen) closeOv(); render(!first); }); return; }
     if ('close' in d) closeOv();
+    else if ('share' in d) share();
+    else if ('install' in d) install();
+    else if ('clock' in d) openClock(!e.detail);
+    else if ('keepall' in d) { keep([...new Set([...kept(), ...listOf(location.hash.split('/')[2])])]); toast(); }
     else if ('back' in d) { if (history.length > 1 && cur && Object.keys(pos).length) history.back(); else location.hash = '#/'; }
     else if ('menu' in d) menu();
     else if (d.sheet) d.sheet === 'events' ? evSheet() : alsoSheet();
@@ -594,5 +656,5 @@
 
   const asked = new URLSearchParams(location.search).get('lang'), saved = store.get('jdt-lang');
   const pick = JDT.LANGS.some(l => l.id === asked) ? asked : JDT.LANGS.some(l => l.id === saved) ? saved : null;
-  pick ? setLang(pick).then(() => render()) : firstVisit();
+  pick ? setLang(pick).then(() => { render(); offline(); }) : firstVisit();
 }
